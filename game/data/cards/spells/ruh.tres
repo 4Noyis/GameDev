@@ -11,3 +11,4 @@ cost = 2
 description = "Hedefe {v} hasar, en yaralı dosta bunun %60ı kadar can."
 values = PackedFloat32Array(150.0, 245.0, 390.0)
 icon_kind = "soul"
+icon_path = "res://art/ui/spell_icons/beam-eerie-2.png"

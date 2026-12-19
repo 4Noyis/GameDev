@@ -8,6 +8,7 @@ const ENEMY_REVEAL_DELAY := 0.75
 var state: FightState
 var sim: BattleSim
 var arena: Arena
+var audio: AudioDirector
 var ui: FightUI
 var phase := "prep"
 var speed := 1
@@ -25,6 +26,8 @@ func _ready() -> void:
 	autoplay = "--autoplay" in OS.get_cmdline_user_args()
 	arena = Arena.new()
 	add_child(arena)
+	audio = AudioDirector.new()
+	add_child(audio)
 	ui = FightUI.new()
 	ui.icon_provider = ui_icon
 	add_child(ui)
@@ -69,8 +72,11 @@ func unit_tex(id: String) -> Texture2D:
 
 func ui_icon(id: String) -> Texture2D:
 	if not _icons.has(id):
-		var img := PixelArt.icon_image(CFG.spell(id).icon_kind) if CFG.is_spell(id) else PixelArt.unit_image(CFG.unit(id).palette)
-		_icons[id] = PixelArt.scaled(img, 4)
+		if CFG.is_spell(id) and CFG.spell(id).icon_path != "":
+			_icons[id] = load(CFG.spell(id).icon_path)
+		else:
+			var img := PixelArt.icon_image(CFG.spell(id).icon_kind) if CFG.is_spell(id) else PixelArt.unit_image(CFG.unit(id).palette)
+			_icons[id] = PixelArt.scaled(img, 4)
 	return _icons[id]
 
 
@@ -161,8 +167,10 @@ func _click_slot(kind: String, i: int) -> void:
 		var err := state.move_unit(selection.kind, selection.index, kind, i)
 		if err != "":
 			ui.toast(err)
+			audio.play("error")
 			return
 		selection = {}
+		audio.play("place")
 	_refresh()
 
 
@@ -171,6 +179,7 @@ func _on_card(i: int) -> void:
 		return
 	var r := state.buy(i)
 	ui.toast(r.msg)
+	audio.play(("merge" if r.get("merged", 0) else "card") if r.ok else "error")
 	if r.ok:
 		selection = {}
 		if r.get("merged", 0):
@@ -182,8 +191,13 @@ func _on_card(i: int) -> void:
 
 
 func _on_reroll() -> void:
-	if phase == "prep" and not state.reroll():
+	if phase != "prep":
+		return
+	if state.reroll():
+		audio.play("reroll")
+	else:
 		ui.toast("Yeterli mana yok")
+		audio.play("error")
 
 
 func _on_cancel() -> void:
@@ -200,6 +214,7 @@ func _on_sell() -> void:
 	if selection.is_empty():
 		return
 	state.sell(selection.kind, selection.index)
+	audio.play("sell")
 	selection = {}
 	_refresh()
 
@@ -211,6 +226,7 @@ func _on_ready() -> void:
 		return
 	if state.on_board() == 0:
 		ui.toast("Sahaya en az bir birlik koy")
+		audio.play("error")
 		return
 	selection = {}
 	state.begin_enemy_phase()
@@ -222,6 +238,7 @@ func _on_ready() -> void:
 	for a in acts:
 		enemy_preview = a.after
 		ui.show_banner(a.text)
+		audio.play("enemy_card")
 		_rebuild_static()
 		if a.slot >= 0:
 			arena.puff(Arena.to_world(BattleSim.slot_pos(1, a.slot)), Color("#7fd65a"))
@@ -242,6 +259,8 @@ func _start_battle() -> void:
 	arena.update_slots(false, false)
 	ui.refresh(state, phase, selection)
 	ui.show_banner(CFG.player_commander.passive_name + "!")
+	audio.play("battle_start")
+	audio.set_battle(true)
 
 
 func _process(delta: float) -> void:
@@ -267,26 +286,33 @@ func _consume_events() -> void:
 	for e in sim.events:
 		match e.type:
 			"hit":
+				audio.play("hit", 0.07)
 				arena.float_text(_body(e.target) + Vector3(0, 0.3, 0), str(e.amount), Color("#ffb36b") if e.magic else Color.WHITE, 60 if e.magic else 48)
 			"heal":
+				audio.play("heal", 0.3)
 				arena.float_text(_body(e.target) + Vector3(0, 0.3, 0), "+%d" % e.amount, Color("#8dffb0"), 50)
 				arena.ring(Arena.to_world(e.target.pos), Color("#cfe0ff"), 0.8)
 			"cast":
+				audio.play("cast_" + e.spell.id)
 				arena.float_text(_body(e.source) + Vector3(0, 0.6, 0), e.spell.display_name, Color("#ffe9a8"), 52)
 				arena.ring(Arena.to_world(e.source.pos), Color("#ffb347"), 0.7)
 				if e.spell.id == "buz":
 					for f in sim.alive(1 - e.source.side):
 						arena.ring(Arena.to_world(f.pos), Color("#9fe3ff"), 0.8)
 			"blast":
+				audio.play("blast", 0.1)
 				arena.ring(Arena.to_world(e.target.pos), Color("#ff6a2a"), 1.6)
 				arena.burst(Arena.to_world(e.target.pos), Color("#ff8a3d"))
 			"die":
+				audio.play("die_player" if e.target.side == 0 else "die_enemy", 0.2)
 				arena.burst(Arena.to_world(e.target.pos), Color("#8a1c14") if e.target.side == 0 else Color("#cfc8b2"))
 			"revive":
+				audio.play("revive")
 				arena.float_text(_body(e.target) + Vector3(0, 0.7, 0), CFG.enemy_commander.passive_name, Color("#9cff6a"), 56)
 				arena.ring(Arena.to_world(e.target.pos), Color("#9cff6a"), 1.2)
 			"sudden_death":
 				ui.show_banner("Ani ölüm: hasar ×2")
+				audio.play("sudden_death")
 	sim.events.clear()
 
 
@@ -342,6 +368,8 @@ func _make_projectile(kind: String) -> Node3D:
 func _on_battle_end() -> void:
 	phase = "result"
 	state.apply_battle_result(sim.result)
+	audio.set_battle(false)
+	audio.play("round_win" if sim.result.winner == 0 else ("round_lose" if sim.result.winner == 1 else "click"))
 	ui.refresh(state, phase, selection)
 	await get_tree().create_timer(1.1).timeout
 	var res := state.last_result

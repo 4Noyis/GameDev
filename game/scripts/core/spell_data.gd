@@ -12,3 +12,5 @@ extends Resource
 @export var values: PackedFloat32Array = PackedFloat32Array([100.0, 180.0, 300.0])
 ## fire / ice / moon / soul (placeholder icon).
 @export var icon_kind: String = "fire"
+## Painted card art; falls back to the placeholder icon when empty.
+@export_file("*.png") var icon_path: String = ""
