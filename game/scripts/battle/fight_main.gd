@@ -15,7 +15,8 @@ var speed := 1
 var selection: Dictionary = {}
 var enemy_preview = null
 var views: Dictionary = {}
-var bench_views: Array = []
+## Mouse press on a board unit that may turn into a drag: {index, pos}.
+var _press: Dictionary = {}
 var proj_views: Dictionary = {}
 var autoplay := false
 var _tex: Dictionary = {}
@@ -39,6 +40,11 @@ func _ready() -> void:
 	ui.cancel_pressed.connect(_on_cancel)
 	ui.speed_changed.connect(_on_speed)
 	ui.next_pressed.connect(_on_next)
+	ui.bench_pressed.connect(_on_bench_pressed)
+	ui.roster_dropped.connect(_on_roster_drop)
+	ui.field.accepts = _field_accepts
+	ui.field.dropped.connect(_on_field_drop)
+	ui.field.drag_ended.connect(func(): arena.set_hover(-1))
 	state = FightState.new(CFG)
 	state.changed.connect(_refresh)
 	state.new_game()
@@ -90,9 +96,6 @@ func _clear_views() -> void:
 	for v in views.values():
 		v.queue_free()
 	views.clear()
-	for v in bench_views:
-		v.queue_free()
-	bench_views.clear()
 	for v in proj_views.values():
 		v.queue_free()
 	proj_views.clear()
@@ -117,19 +120,7 @@ func _rebuild_static() -> void:
 			var v := _add_view(CFG.unit(u.id), u.star, side, BattleSim.slot_pos(side, i), false)
 			v.set_selected(side == 0 and selection.get("kind", "") == "board" and selection.get("index", -1) == i)
 			views["%d_%d" % [side, i]] = v
-	_build_bench_views()
 	arena.update_slots(true, phase == "prep" and not selection.is_empty())
-
-
-func _build_bench_views() -> void:
-	for i in FightState.BENCH_SIZE:
-		var u = state.bench[i]
-		if u == null:
-			continue
-		var v := _add_view(CFG.unit(u.id), u.star, 0, Arena.bench_pos(i), false)
-		v.position.y = 0.14
-		v.set_selected(selection.get("kind", "") == "bench" and selection.get("index", -1) == i)
-		bench_views.append(v)
 
 
 func _refresh() -> void:
@@ -143,13 +134,24 @@ func _refresh() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if phase != "prep":
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := arena.pick(event.position)
-		if not hit.is_empty():
-			_click_slot(hit.kind, hit.index)
-		elif not selection.is_empty():
+		if event.pressed:
+			_press = {"index": hit.index, "pos": event.position} if not hit.is_empty() and state.board[hit.index] != null else {}
+			if hit.is_empty() and not selection.is_empty():
+				selection = {}
+				_refresh()
+		else:
+			# Released without dragging: a click.
+			if not hit.is_empty():
+				_click_slot(hit.kind, hit.index)
+			_press = {}
+	elif event is InputEventMouseMotion and not _press.is_empty() and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if event.position.distance_to(_press.pos) > 12.0:
+			var i: int = _press.index
+			_press = {}
 			selection = {}
-			_refresh()
+			ui.field.begin_drag({"type": "unit", "kind": "board", "index": i}, ui_icon(state.board[i].id))
 	elif event.is_action_pressed("ui_cancel") and not selection.is_empty():
 		selection = {}
 		_refresh()
@@ -174,6 +176,73 @@ func _click_slot(kind: String, i: int) -> void:
 	_refresh()
 
 
+# ---------- drag and drop ----------
+
+func _on_bench_pressed(i: int) -> void:
+	if phase == "prep":
+		_click_slot("bench", i)
+
+
+## Board slot under a drag: cards drop anywhere on the field, units need a slot.
+func _field_accepts(data: Dictionary, pos: Vector2) -> bool:
+	if phase != "prep":
+		arena.set_hover(-1)
+		return false
+	var hit := arena.pick(pos)
+	arena.set_hover(hit.get("index", -1))
+	return data.type == "card" or not hit.is_empty()
+
+
+func _on_field_drop(data: Dictionary, pos: Vector2) -> void:
+	arena.set_hover(-1)
+	var hit := arena.pick(pos)
+	if data.type == "card":
+		_play_card(data.index, hit.get("index", -1))
+	elif not hit.is_empty():
+		_move(data.kind, data.index, "board", hit.index)
+
+
+func _on_roster_drop(data: Dictionary, i: int) -> void:
+	if phase != "prep":
+		return
+	if data.type == "card":
+		_play_card(data.index, -1)
+	else:
+		_move(data.kind, data.index, "bench", i)
+
+
+func _move(from_kind: String, i: int, to_kind: String, j: int) -> void:
+	selection = {}
+	if from_kind == to_kind and i == j:
+		_refresh()
+		return
+	var err := state.move_unit(from_kind, i, to_kind, j)
+	if err != "":
+		ui.toast(err)
+		audio.play("error")
+	else:
+		audio.play("place")
+	_refresh()
+
+
+## Buys hand card i; a unit card dropped on a board slot goes straight there.
+func _play_card(i: int, slot: int) -> void:
+	if phase != "prep" or i < 0 or i >= state.hand.size():
+		return
+	var before := state.bench.duplicate()
+	var is_unit := not CFG.is_spell(state.hand[i])
+	_on_card(i)
+	if not is_unit or slot < 0:
+		return
+	for k in state.bench.size():
+		if before[k] == null and state.bench[k] != null:
+			var err := state.move_unit("bench", k, "board", slot)
+			if err != "":
+				ui.toast(err + " · birlik yedeğe kondu")
+			_refresh()
+			return
+
+
 func _on_card(i: int) -> void:
 	if phase != "prep":
 		return
@@ -196,7 +265,7 @@ func _on_reroll() -> void:
 	if state.reroll():
 		audio.play("reroll")
 	else:
-		ui.toast("Yeterli mana yok")
+		ui.toast("Yeterli gold yok")
 		audio.play("error")
 
 
@@ -255,7 +324,6 @@ func _start_battle() -> void:
 	_clear_views()
 	for f in sim.fighters:
 		views[f] = _add_view(f.data, f.star, f.side, f.pos, not f.spells.is_empty())
-	_build_bench_views()
 	arena.update_slots(false, false)
 	ui.refresh(state, phase, selection)
 	ui.show_banner(CFG.player_commander.passive_name + "!")
@@ -303,6 +371,11 @@ func _consume_events() -> void:
 				audio.play("blast", 0.1)
 				arena.ring(Arena.to_world(e.target.pos), Color("#ff6a2a"), 1.6)
 				arena.burst(Arena.to_world(e.target.pos), Color("#ff8a3d"))
+			"gold":
+				if e.side == 0:
+					arena.float_text(_body(e.target) + Vector3(0, 1.0, 0), "+%d gold" % e.amount, Color("#f3d27a"), 46)
+					audio.play("coin", 0.15)
+					ui.add_gold_preview(e.amount)
 			"die":
 				audio.play("die_player" if e.target.side == 0 else "die_enemy", 0.2)
 				arena.burst(Arena.to_world(e.target.pos), Color("#8a1c14") if e.target.side == 0 else Color("#cfc8b2"))

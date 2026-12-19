@@ -7,6 +7,7 @@ const CUES := {
 	"card": ["res://audio/sfx/rpg_sfx_80/book_01.ogg", "res://audio/sfx/rpg_sfx_80/book_02.ogg", "res://audio/sfx/rpg_sfx_80/book_03.ogg"],
 	"merge": ["res://audio/sfx/spells/enchant.wav", "res://audio/sfx/spells/enchant2.wav"],
 	"reroll": ["res://audio/sfx/rpg_sfx_80/item_coins_01.ogg", "res://audio/sfx/rpg_sfx_80/item_coins_02.ogg"],
+	"coin": ["res://audio/sfx/rpg_sfx_80/item_coins_01.ogg", "res://audio/sfx/rpg_sfx_80/item_coins_02.ogg", "res://audio/sfx/rpg_sfx_80/item_coins_03.ogg"],
 	"sell": ["res://audio/sfx/rpg_sfx_80/item_coins_03.ogg", "res://audio/sfx/rpg_sfx_80/item_coins_04.ogg"],
 	"place": ["res://audio/sfx/rpg_sfx_80/item_wood_01.ogg", "res://audio/sfx/rpg_sfx_80/item_wood_02.ogg", "res://audio/sfx/rpg_sfx_80/item_wood_03.ogg"],
 	"click": ["res://audio/sfx/interface/click_001.ogg", "res://audio/sfx/interface/click_002.ogg"],
@@ -28,7 +29,7 @@ const CUES := {
 	"round_win": ["res://audio/sfx/spells/cheer.wav"],
 	"round_lose": ["res://audio/sfx/spells/magicfail.wav"],
 }
-const VOLUME := {"hit": -14.0, "click": -10.0, "place": -6.0, "die_enemy": -8.0, "revive": -6.0}
+const VOLUME := {"coin": -10.0, "hit": -14.0, "click": -10.0, "place": -6.0, "die_enemy": -8.0, "revive": -6.0}
 const MUSIC := "res://audio/music/dark_forest_theme.mp3"
 const AMBIENCE := "res://audio/ambience/dungeon002.ogg"
 

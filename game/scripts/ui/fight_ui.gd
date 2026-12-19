@@ -1,7 +1,8 @@
 class_name FightUI
 extends CanvasLayer
 ## Full-screen HUD floating over the battlefield: commanders on top, the hand
-## as a fan of cards at the bottom, mana and reroll bottom-left, ready and speed
+## as a fan of cards at the bottom, the bench as a portrait column on the left,
+## gold and reroll bottom-left, ready and speed
 ## bottom-right, spellbook on the right. Emits intent signals only.
 
 signal card_pressed(index: int)
@@ -11,12 +12,14 @@ signal sell_pressed
 signal cancel_pressed
 signal speed_changed(value: int)
 signal next_pressed
+signal bench_pressed(index: int)
+signal roster_dropped(data: Dictionary, index: int)
 
 const INK := Color("#efe4d6")
 const MUTE := Color("#a89a8e")
 const EMBER := Color("#b8381f")
 const GOLD := Color("#d9b25f")
-const MANA := Color("#4f9fe0")
+const COIN := Color("#e8c25a")
 const PANEL := Color(0.05, 0.035, 0.04, 0.86)
 
 var icon_provider: Callable
@@ -25,8 +28,10 @@ var _round: Label
 var _phase: Label
 var _bars: Array = []
 var _hp_labels: Array = []
-var _mana_gem: Label
-var _mana_text: Label
+var _gold_gem: Label
+var _gold_text: Label
+var _roster: RosterView
+var field: FieldDrop
 var _syn: Label
 var _hand: HandView
 var _hint: Label
@@ -56,6 +61,9 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.add_child(_vignette())
+	# Drop target for the battlefield; stays under every other HUD element.
+	field = FieldDrop.new()
+	root.add_child(field)
 
 	# top: commanders and round
 	var top := HBoxContainer.new()
@@ -83,6 +91,14 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	_syn.position = Vector2(24, 150)
 	_shadow(_syn)
 	root.add_child(_syn)
+
+	# bench: portrait column, left edge
+	_roster = RosterView.new()
+	_roster.position = Vector2(24, 214)
+	_roster.build(FightState.BENCH_SIZE)
+	_roster.slot_pressed.connect(func(i): bench_pressed.emit(i))
+	_roster.dropped.connect(func(d, i): roster_dropped.emit(d, i))
+	root.add_child(_roster)
 
 	# spellbook, right edge
 	_book_panel = PanelContainer.new()
@@ -120,7 +136,7 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	_shadow(_hint)
 	root.add_child(_hint)
 
-	# bottom-left: mana and reroll
+	# bottom-left: gold and reroll
 	var left := VBoxContainer.new()
 	left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	left.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -130,29 +146,31 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	root.add_child(left)
 	_reroll = _button("Yenile (1)", func(): reroll_pressed.emit())
 	left.add_child(_reroll)
-	var mana_row := HBoxContainer.new()
-	mana_row.add_theme_constant_override("separation", 12)
+	var gold_row := HBoxContainer.new()
+	gold_row.add_theme_constant_override("separation", 12)
 	var gem := PanelContainer.new()
 	gem.custom_minimum_size = Vector2(84, 84)
-	var gs := _box(Color("#1d4f86"), 42, Color("#9fd0ff"))
+	var gs := _box(Color("#6b4a12"), 42, Color("#f3d27a"))
 	gs.set_border_width_all(4)
 	gem.add_theme_stylebox_override("panel", gs)
-	_mana_gem = _label("3", 40, Color.WHITE)
-	_mana_gem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mana_gem.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	gem.add_child(_mana_gem)
-	mana_row.add_child(gem)
-	_mana_text = _label("", 18, MANA)
-	_mana_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_shadow(_mana_text)
-	mana_row.add_child(_mana_text)
-	left.add_child(mana_row)
+	_gold_gem = _label("3", 40, Color.WHITE)
+	_gold_gem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gold_gem.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_gold_gem.add_theme_constant_override("outline_size", 6)
+	_gold_gem.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0.0, 0.9))
+	gem.add_child(_gold_gem)
+	gold_row.add_child(gem)
+	_gold_text = _label("", 18, COIN)
+	_gold_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_shadow(_gold_text)
+	gold_row.add_child(_gold_text)
+	left.add_child(gold_row)
 
-	# selected unit, left above mana
+	# selected unit, right of the bench column
 	_sel_panel = PanelContainer.new()
 	_sel_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_sel_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_sel_panel.offset_left = 24
+	_sel_panel.offset_left = 236
 	_sel_panel.offset_bottom = -200
 	_sel_panel.custom_minimum_size = Vector2(320, 0)
 	_sel_panel.add_theme_stylebox_override("panel", _box(PANEL, 8, EMBER, 12))
@@ -372,20 +390,22 @@ func refresh(state: FightState, phase: String, selection: Dictionary) -> void:
 		_bars[k].value = hps[k]
 		_hp_labels[k].text = "%d / %d can" % [hps[k], cfg.start_hp]
 	var prep := phase == "prep"
-	_mana_gem.text = str(state.mana)
-	_mana_text.text = "mana\n/ %d" % state.round_mana()
+	_gold_gem.text = str(state.gold)
+	_gold_text.text = "gold\n+%d / tur" % state.round_income()
 	var rc := state.race_counts(state.board)
 	var syn: Array = []
 	for r in rc:
 		syn.append("%s %d · %s" % [FightConfig.race_name(r), rc[r], cfg.race_bonus_text(r, rc[r])])
 	_syn.text = "\n".join(syn)
 	_reroll.visible = prep or phase == "enemy"
-	_reroll.disabled = not prep or state.mana < cfg.reroll_cost
-	_reroll.text = "Yenile (%d mana)" % cfg.reroll_cost
+	_reroll.disabled = not prep or state.gold < cfg.reroll_cost
+	_reroll.text = "Yenile (%d gold)" % cfg.reroll_cost
 	_ready.visible = prep or phase == "enemy"
 	_ready.disabled = not prep
 	_speed_box.visible = phase == "battle"
 	_hand.show_hand(cfg, state, icon_provider, prep)
+	var bench_sel: int = selection.index if selection.get("kind", "") == "bench" else -1
+	_roster.show_units(cfg, state.bench, icon_provider, bench_sel, prep)
 
 	var su = null
 	if not selection.is_empty():
@@ -396,15 +416,15 @@ func refresh(state: FightState, phase: String, selection: Dictionary) -> void:
 		var m: float = cfg.star_mult[su.star - 1]
 		_sel.text = "%s %s\n%s · %s\nCan %d · Saldırı %d" % [d.display_name, "★".repeat(su.star), FightConfig.race_name(d.race),
 			FightConfig.class_name_tr(d.unit_class), roundi(d.hp * m), roundi(d.atk * m)]
-		_sell.text = "Sat (+%d mana)" % (d.cost * int(pow(3, su.star - 1)))
+		_sell.text = "Sat (+%d gold)" % (d.cost * int(pow(3, su.star - 1)))
 	if not prep:
 		_hint.text = ""
 	elif su != null:
-		_hint.text = "Bir saha ya da yedek yuvasına tıkla"
+		_hint.text = "Sahadaki ya da yedekteki bir yuvaya tıkla"
 	elif state.bench.any(func(u): return u != null):
-		_hint.text = "Kart almak için tıkla · Yedekteki birliğe, sonra sahadaki yuvaya tıkla"
+		_hint.text = "Kartı sahaya sürükle · Soldaki birliği sahaya sürükle"
 	else:
-		_hint.text = "Kart almak için tıkla"
+		_hint.text = "Kartı sahaya sürükle ya da tıkla"
 
 	var book := "[color=#a89a8e]Büyü kitabı[/color]\n"
 	if state.spells.is_empty():
@@ -415,6 +435,15 @@ func refresh(state: FightState, phase: String, selection: Dictionary) -> void:
 		book += "%s %s\n[color=%s]%s[/color]\n" % [sp.display_name, "★".repeat(s.star), "#6fbf7a" if ok else "#d9b25f",
 			"Hazır" if ok else "Bekliyor: sahada %s gerek" % FightConfig.class_name_tr(sp.unit_class)]
 	_book.text = book.strip_edges()
+
+
+## Kill gold earned mid-battle: bumps the counter before the round settles.
+func add_gold_preview(amount: int) -> void:
+	_gold_gem.text = str(int(_gold_gem.text) + amount)
+	_gold_gem.pivot_offset = _gold_gem.size / 2.0
+	var t := create_tween()
+	t.tween_property(_gold_gem, "scale", Vector2(1.3, 1.3), 0.08)
+	t.tween_property(_gold_gem, "scale", Vector2.ONE, 0.15)
 
 
 func set_speed(s: int) -> void:

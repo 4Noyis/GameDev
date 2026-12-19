@@ -21,8 +21,9 @@ func show_hand(cfg: FightConfig, state: FightState, art: Callable, can_play: boo
 		var card := CardView.new()
 		add_child(card)
 		var id: String = state.hand[i]
-		card.setup(cfg, state, id, art.call(id), can_play and state.mana >= cfg.cost_of(id))
+		card.setup(cfg, state, id, art.call(id), can_play and state.gold >= cfg.cost_of(id))
 		var k := i - (n - 1) / 2.0
 		var pos := Vector2(center + k * spread - CardView.SIZE.x / 2.0, size.y - CardView.SIZE.y + k * k * ARC_DROP)
 		card.place(pos, k * ANGLE_STEP)
+		card.drag_payload = {"type": "card", "index": i}
 		card.pressed.connect(func(): card_pressed.emit(i))
