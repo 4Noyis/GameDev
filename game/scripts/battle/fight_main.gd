@@ -93,6 +93,9 @@ func ui_icon(id: String) -> Texture2D:
 
 
 func _portrait(c: CommanderData) -> Texture2D:
+	var art := "res://art/cards/commander_%s.jpg" % c.id
+	if ResourceLoader.exists(art):
+		return load(art)
 	return PixelArt.scaled(PixelArt.unit_image(c.palette), 5)
 
 

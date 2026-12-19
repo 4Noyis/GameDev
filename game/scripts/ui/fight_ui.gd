@@ -287,7 +287,7 @@ func _commander(c: CommanderData, portrait: Texture2D, enemy: bool, max_hp: int)
 	img.custom_minimum_size = Vector2(76, 76)
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if portrait.get_width() >= 128 else CanvasItem.TEXTURE_FILTER_NEAREST
 	img.flip_h = enemy
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -66,13 +66,13 @@ func setup(cfg: FightConfig, state: FightState, card_id: String, art: Texture2D,
 	add_child(clip)
 	var tex := TextureRect.new()
 	tex.texture = art
-	tex.size = clip.size
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var painted := art != null and art.get_width() >= 128
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if painted else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if painted else CanvasItem.TEXTURE_FILTER_NEAREST
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(tex)
+	tex.size = clip.size
 
 	# name plate
 	var plate := Panel.new()

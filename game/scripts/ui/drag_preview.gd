@@ -22,8 +22,8 @@ static func make(tex: Texture2D) -> Control:
 	var art := TextureRect.new()
 	art.texture = tex
 	art.position = -SIZE / 2.0 + Vector2(5, 5)
-	art.size = SIZE - Vector2(10, 10)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.size = SIZE - Vector2(10, 10)
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.clip_contents = true
 	var big := tex != null and tex.get_width() >= 128

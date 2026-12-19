@@ -72,8 +72,8 @@ class RosterSlot extends Panel:
 		add_child(art_bg)
 		_art = TextureRect.new()
 		_art.position = Vector2(7, 7)
-		_art.size = Vector2(64, 64)
 		_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_art.size = Vector2(64, 64)
 		_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		_art.clip_contents = true
 		_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
