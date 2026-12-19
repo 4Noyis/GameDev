@@ -1,6 +1,6 @@
 class_name FightState
 extends RefCounted
-## Rules of one fight, with no visuals: rounds, mana, hand-as-market, bench,
+## Rules of one fight, with no visuals: rounds, gold, hand-as-market, bench,
 ## board, spellbook, 3-copy merges, the enemy NPC's card play and round damage.
 ## Units and spells are plain dictionaries {uid, id, star} / {id, star}.
 
@@ -15,7 +15,9 @@ var rng := RandomNumberGenerator.new()
 var round_no := 0
 var hp := 0
 var ehp := 0
-var mana := 0
+## Player gold and the enemy NPC's gold. Both carry over between rounds.
+var gold := 0
+var egold := 0
 var cap := 3
 var deck: Array = []
 var edeck: Array = []
@@ -41,6 +43,8 @@ func _init(config: FightConfig, seed_value: int = -1) -> void:
 
 func new_game() -> void:
 	round_no = 0
+	gold = cfg.start_gold
+	egold = cfg.start_gold
 	hp = cfg.start_hp
 	ehp = cfg.start_hp
 	deck = _make_deck(cfg.player_deck)
@@ -62,15 +66,18 @@ func new_game() -> void:
 
 func start_round() -> void:
 	round_no += 1
-	mana = round_mana()
+	var inc := round_income()
+	gold += inc
+	egold += inc
 	cap = mini(round_no + 2, BOARD_SIZE)
 	deck.append_array(hand)
 	hand = draw_cards(deck, HAND_SIZE)
 	changed.emit()
 
 
-func round_mana() -> int:
-	return cfg.start_mana + round_no - 1
+## Gold added to both sides at the start of this round's prep phase.
+func round_income() -> int:
+	return cfg.income_for(round_no)
 
 
 # ---------- helpers ----------
@@ -171,10 +178,10 @@ func buy(i: int) -> Dictionary:
 		return {"ok": false, "msg": ""}
 	var id: String = hand[i]
 	var c := cfg.cost_of(id)
-	if mana < c:
-		return {"ok": false, "msg": "Yeterli mana yok"}
+	if gold < c:
+		return {"ok": false, "msg": "Yeterli gold yok"}
 	if cfg.is_spell(id):
-		mana -= c
+		gold -= c
 		hand.remove_at(i)
 		spells.append({"id": id, "star": 1})
 		var sp := cfg.spell(id)
@@ -192,7 +199,7 @@ func buy(i: int) -> Dictionary:
 	var free := bench.find(null)
 	if free < 0 and same < 2:
 		return {"ok": false, "msg": "Yedek sıra dolu: birlik sat ya da sahaya koy"}
-	mana -= c
+	gold -= c
 	hand.remove_at(i)
 	var u := make_unit(id)
 	if free >= 0:
@@ -203,9 +210,9 @@ func buy(i: int) -> Dictionary:
 
 
 func reroll() -> bool:
-	if mana < cfg.reroll_cost:
+	if gold < cfg.reroll_cost:
 		return false
-	mana -= cfg.reroll_cost
+	gold -= cfg.reroll_cost
 	deck.append_array(hand)
 	hand = draw_cards(deck, HAND_SIZE)
 	changed.emit()
@@ -229,7 +236,7 @@ func move_unit(from_kind: String, i: int, to_kind: String, j: int) -> String:
 	return ""
 
 
-## Sells a unit back into the deck for its full mana value.
+## Sells a unit back into the deck for its full gold value.
 func sell(kind: String, i: int) -> int:
 	var arr := _arr(kind)
 	var u = arr[i]
@@ -237,7 +244,7 @@ func sell(kind: String, i: int) -> int:
 		return 0
 	var n := int(pow(3, u.star - 1))
 	var refund := cfg.unit(u.id).cost * n
-	mana += refund
+	gold += refund
 	for k in n:
 		deck.append(u.id)
 	arr[i] = null
@@ -280,11 +287,10 @@ func _place_enemy(u: Dictionary) -> int:
 	return -1
 
 
-## The NPC plays its cards with the same mana as the player.
+## The NPC plays its cards with its own gold (same income and kill gold as the player).
 ## Returns actions [{text, after (board copy), slot}] for the reveal animation.
 func enemy_turn() -> Array:
 	var acts: Array = []
-	var m := round_mana()
 	var ehand := draw_cards(edeck, HAND_SIZE)
 	var rerolled := false
 	for g in 25:
@@ -292,12 +298,12 @@ func enemy_turn() -> Array:
 		var best_score := 0.0
 		for i in ehand.size():
 			var sc := _enemy_score(ehand[i])
-			if sc > best_score and cfg.cost_of(ehand[i]) <= m:
+			if sc > best_score and cfg.cost_of(ehand[i]) <= egold:
 				best_score = sc
 				best = i
 		if best < 0:
-			if not rerolled and m >= 2:
-				m -= 1
+			if not rerolled and egold > cfg.reroll_cost:
+				egold -= cfg.reroll_cost
 				edeck.append_array(ehand)
 				ehand = draw_cards(edeck, HAND_SIZE)
 				rerolled = true
@@ -305,7 +311,7 @@ func enemy_turn() -> Array:
 				continue
 			break
 		var id: String = ehand[best]
-		m -= cfg.cost_of(id)
+		egold -= cfg.cost_of(id)
 		ehand.remove_at(best)
 		var text := ""
 		var slot := -1
@@ -332,6 +338,9 @@ func enemy_turn() -> Array:
 ## result = {winner: 0 player / 1 enemy / -1 draw, dmg: int, timeout: bool}
 func apply_battle_result(result: Dictionary) -> void:
 	last_result = result
+	var earned: Array = result.get("gold", [0, 0])
+	gold += earned[0]
+	egold += earned[1]
 	if result.winner == 0:
 		ehp = maxi(0, ehp - result.dmg)
 	elif result.winner == 1:

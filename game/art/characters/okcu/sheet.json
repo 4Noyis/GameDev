@@ -1,0 +1,40 @@
+{
+ "cell": [
+  252,
+  294
+ ],
+ "anims": {
+  "idle": {
+   "frames": 13,
+   "fps": 8
+  },
+  "walk": {
+   "frames": 15,
+   "fps": 14
+  },
+  "attack": {
+   "frames": 16,
+   "fps": 16
+  },
+  "die": {
+   "frames": 13,
+   "fps": 12
+  }
+ },
+ "directions": 8,
+ "direction_order": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "source": "https://opengameart.org/content/archer-bleeds-game-art",
+ "license": "CC-BY 3.0",
+ "author": "Bleed (Bleed's Game Art)",
+ "foot_x": 120,
+ "foot_y": 246
+}

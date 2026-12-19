@@ -6,12 +6,10 @@ extends Node3D
 
 const FIELD_CENTER := Vector2(480.0, 300.0)
 const FIELD_SCALE := Vector2(1.0 / 64.0, 1.0 / 48.0)
-## Bench: a row in front of the player's lines, nearer the camera, in field units.
-const BENCH_Y := 478.0
 
 var camera: Camera3D
 var slot_rings: Array = []   # [side][i] -> MeshInstance3D
-var bench_rings: Array = []
+var _hover := -1
 var _torches: Array = []
 var _time := 0.0
 
@@ -111,8 +109,6 @@ func _build_room() -> void:
 	_plane(Vector2(11.0, 5.6), Vector3(0.0, 0.004, 0.2), _pbr("monastery_stone_floor", Vector3(3.6, 1.8, 1.0)))
 	# Walkway of slabs along the back wall, under the pillars.
 	_plane(Vector2(20.0, 1.6), Vector3(0.0, 0.006, -2.6), _pbr("slab_tiles", Vector3(10.0, 0.8, 1.0), Color(0.8, 0.8, 0.8)))
-	# Planked dais under the bench.
-	_plane(Vector2(6.8, 2.2), Vector3(-3.2, 0.006, 3.7), _pbr("Planks037A", Vector3(3.0, 1.0, 1.0), Color(0.75, 0.7, 0.65)))
 
 	var wall := _pbr("castle_wall_slates", Vector3(7.0, 2.1, 1.0))
 	_box(Vector3(20.0, 6.0, 0.6), Vector3(0.0, 3.0, -3.6), wall)
@@ -298,10 +294,6 @@ func _torch(pos: Vector3, file: String) -> void:
 	_flame(pos + Vector3(0.0, 0.38, 0.12), 2.6, 9.0)
 
 
-static func bench_pos(i: int) -> Vector2:
-	return Vector2(120.0 + i * 62.0, BENCH_Y)
-
-
 func _ring_mesh(pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -326,31 +318,6 @@ func _build_slots() -> void:
 		for i in 6:
 			row.append(_ring_mesh(to_world(BattleSim.slot_pos(side, i))))
 		slot_rings.append(row)
-
-	# Bench: a dark wooden platform behind the player's lines.
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("#2b1d16")
-	wood.roughness = 0.85
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = Color("#5a4126")
-	trim.metallic = 0.3
-	var a := to_world(bench_pos(0))
-	var b := to_world(bench_pos(5))
-	var mid := (a + b) / 2.0
-	var length := b.x - a.x + 1.2
-	_box(Vector3(length, 0.14, 1.4), Vector3(mid.x, 0.07, mid.z), wood)
-	_box(Vector3(0.12, 0.05, 1.5), Vector3(a.x - 0.6, 0.16, mid.z), trim)
-	_box(Vector3(0.12, 0.05, 1.5), Vector3(b.x + 0.6, 0.16, mid.z), trim)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(1.0, 0.6, 0.35)
-	lamp.light_energy = 1.6
-	lamp.omni_range = 4.5
-	lamp.position = mid + Vector3(0.0, 2.2, 0.4)
-	add_child(lamp)
-	for i in 6:
-		var r := _ring_mesh(to_world(bench_pos(i)) + Vector3(0.0, 0.14, 0.0))
-		bench_rings.append(r)
-	_floor_label("yedek", Vector3(mid.x + 0.4, 0.2, mid.z + 1.15))
 
 
 func _floor_label(text: String, pos: Vector3) -> void:
@@ -408,25 +375,31 @@ func update_slots(visible_rings: bool, highlight: bool) -> void:
 				m.albedo_color = Color(0.6, 1.0, 0.4, 0.18)
 			else:
 				m.albedo_color = Color(1.0, 0.42, 0.24, 0.9) if highlight else Color(1, 0.93, 1, 0.35)
-	for mi in bench_rings:
-		mi.visible = visible_rings
-		var m: StandardMaterial3D = mi.material_override
-		m.albedo_color = Color(1.0, 0.42, 0.24, 0.9) if highlight else Color(0.85, 0.7, 0.5, 0.3)
+	if visible_rings and _hover >= 0:
+		var hm: StandardMaterial3D = slot_rings[0][_hover].material_override
+		hm.albedo_color = Color(1.0, 0.85, 0.35, 1.0)
 
 
-## Player board or bench slot under the mouse, by screen distance to the slot
-## or to the unit's body. Returns {} or {kind: "board"/"bench", index}.
+## Marks the player slot a dragged card or unit would land on (-1: none).
+func set_hover(i: int) -> void:
+	if i == _hover:
+		return
+	_hover = i
+	update_slots(true, false)
+
+
+## Player board slot under the mouse, by screen distance to the slot
+## or to the unit's body. Returns {} or {kind: "board", index}.
 func pick(mouse: Vector2) -> Dictionary:
 	var best := {}
 	var best_d := 60.0
-	for kind in ["board", "bench"]:
-		for i in 6:
-			var w := to_world(BattleSim.slot_pos(0, i) if kind == "board" else bench_pos(i))
-			for h in [0.0, 0.7]:
-				var d := camera.unproject_position(w + Vector3(0.0, h, 0.0)).distance_to(mouse)
-				if d < best_d:
-					best_d = d
-					best = {"kind": kind, "index": i}
+	for i in 6:
+		var w := to_world(BattleSim.slot_pos(0, i))
+		for h in [0.0, 0.7]:
+			var d := camera.unproject_position(w + Vector3(0.0, h, 0.0)).distance_to(mouse)
+			if d < best_d:
+				best_d = d
+				best = {"kind": "board", "index": i}
 	return best
 
 

@@ -11,6 +11,9 @@ const MUTE := Color("#b3a698")
 
 var id := ""
 var enabled := true
+## Data handed to drop targets when the card is dragged ({type: "card", index}).
+var drag_payload: Dictionary = {}
+var _art_tex: Texture2D
 var base_position := Vector2.ZERO
 var base_rotation := 0.0
 var _tween: Tween
@@ -18,6 +21,7 @@ var _tween: Tween
 
 func setup(cfg: FightConfig, state: FightState, card_id: String, art: Texture2D, can_play: bool) -> void:
 	id = card_id
+	_art_tex = art
 	enabled = can_play
 	custom_minimum_size = SIZE
 	size = SIZE
@@ -62,13 +66,13 @@ func setup(cfg: FightConfig, state: FightState, card_id: String, art: Texture2D,
 	add_child(clip)
 	var tex := TextureRect.new()
 	tex.texture = art
-	tex.size = clip.size
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var painted := art != null and art.get_width() >= 128
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if painted else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if painted else CanvasItem.TEXTURE_FILTER_NEAREST
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(tex)
+	tex.size = clip.size
 
 	# name plate
 	var plate := Panel.new()
@@ -109,8 +113,8 @@ func setup(cfg: FightConfig, state: FightState, card_id: String, art: Texture2D,
 
 	# cost gem
 	var cost := cfg.cost_of(id)
-	var affordable := state.mana >= cost
-	_gem(Vector2(-6, -6), 22.0, Color("#2f6fb8") if affordable else Color("#6b2a24"), str(cost), 22)
+	var affordable := state.gold >= cost
+	_gem(Vector2(-6, -6), 22.0, Color("#a8781e") if affordable else Color("#6b2a24"), str(cost), 22)
 
 	if not spell:
 		var u2 := cfg.unit(id)
@@ -187,7 +191,23 @@ func _hover(on: bool) -> void:
 	_tween.tween_property(self, "scale", Vector2(1.18, 1.18) if on else Vector2.ONE, 0.14)
 
 
+## Click (press and release without dragging) buys into the bench.
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		pressed.emit()
+		if not event.pressed:
+			pressed.emit()
+
+
+## Press and drag the card onto the battlefield to buy and play it there.
+func _get_drag_data(_at: Vector2) -> Variant:
+	if not enabled or drag_payload.is_empty():
+		return null
+	set_drag_preview(DragPreview.make(_art_tex))
+	modulate.a = 0.35
+	return drag_payload
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END:
+		modulate.a = 1.0

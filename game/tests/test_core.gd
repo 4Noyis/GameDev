@@ -23,7 +23,7 @@ func _initialize() -> void:
 
 	var s := FightState.new(cfg, 1)
 	s.new_game()
-	check(s.round_no == 1 and s.mana == 3 and s.cap == 3 and s.hand.size() == 5, "round 1: 3 mana, cap 3, 5-card hand")
+	check(s.round_no == 1 and s.gold == 3 and s.egold == 3 and s.cap == 3 and s.hand.size() == 5, "round 1: 3 gold, cap 3, 5-card hand")
 	check(s.board[1] != null and s.board[1].id == "kalkan", "player starts with Kalkan Eri on board")
 
 	# 3-copy merge, board copy is kept
@@ -39,7 +39,7 @@ func _initialize() -> void:
 	for i in 6:
 		s.bench.append(s.make_unit("okcu" if i < 2 else "kalkan"))
 	s.hand = ["okcu"]
-	s.mana = 5
+	s.gold = 5
 	var r := s.buy(0)
 	check(r.ok and s.copies(s.board, s.bench, "okcu", 2) == 1, "buying the 3rd copy merges even with a full bench")
 
@@ -47,7 +47,7 @@ func _initialize() -> void:
 	s.board = [s.make_unit("kalkan"), null, null, null, null, null]
 	s.spells = []
 	s.hand = ["atesTopu"]
-	s.mana = 5
+	s.gold = 5
 	r = s.buy(0)
 	check(r.ok and "bekliyor" in r.msg, "spell without a caster on board waits in the book")
 	s.spells = [{"id": "ayIsigi", "star": 1}, {"id": "ayIsigi", "star": 1}, {"id": "ayIsigi", "star": 1}]
@@ -58,6 +58,49 @@ func _initialize() -> void:
 	s.bench = [s.make_unit("kilic"), null, null, null, null, null]
 	s.cap = 3
 	check(s.move_unit("bench", 0, "board", 3) != "", "board cap blocks a 4th unit in round 1")
+
+	# gold carries over and round income is added
+	var g := FightState.new(cfg, 2)
+	g.new_game()
+	g.gold = 5
+	g.egold = 2
+	g.start_round()
+	check(g.gold == 5 + cfg.income_for(2) and g.egold == 2 + cfg.income_for(2), "gold carries over and round income is added")
+	g.round_no = 40
+	check(g.round_income() == cfg.round_income[cfg.round_income.size() - 1], "last round income value repeats")
+
+	# kill gold by star, both sides
+	for star in [1, 2, 3]:
+		var ks := FightState.new(cfg, 3)
+		ks.new_game()
+		ks.board = [null, ks.make_unit("kalkan"), null, null, null, null]
+		ks.eboard = [null, ks.make_unit("iskelet"), null, null, null, null]
+		ks.eboard[1].star = star
+		var sim := BattleSim.new(ks)
+		var dead_e: BattleSim.Fighter = sim.alive(1)[0]
+		sim._revived = true
+		sim._die(dead_e)
+		var ev: Dictionary = sim.events.back()
+		check(ev.type == "gold" and ev.side == 0 and ev.amount == cfg.kill_gold[star - 1] and ev.target == dead_e, "killing a star-%d enemy pays the player %d gold" % [star, cfg.kill_gold[star - 1]])
+		var dead_p: BattleSim.Fighter = sim.alive(0)[0]
+		sim._die(dead_p)
+		check(sim.events.back().side == 1 and sim._gold == [cfg.kill_gold[star - 1], cfg.kill_gold[0]], "killing the player's unit pays the enemy by its star")
+		sim.step(0.01)
+		check(sim.finished and sim.result.gold == [cfg.kill_gold[star - 1], cfg.kill_gold[0]], "battle result sums gold per side")
+		var before := ks.gold
+		ks.apply_battle_result(sim.result)
+		check(ks.gold == before + cfg.kill_gold[star - 1] and ks.egold == 3 + cfg.kill_gold[0], "apply_battle_result adds earned gold")
+
+	# enemy spends its own gold, not the player's
+	var es := FightState.new(cfg, 4)
+	es.new_game()
+	es.gold = 99
+	es.egold = 6
+	es.eboard = [null, es.make_unit("iskelet"), null, null, null, null]
+	es.cap = 6
+	es.begin_enemy_phase()
+	var acts := es.enemy_turn()
+	check(es.gold == 99 and es.egold < 6 and es.egold >= 0 and not acts.is_empty(), "enemy spends its own gold only")
 
 	# whole fights
 	var rounds := {}

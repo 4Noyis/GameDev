@@ -1,0 +1,40 @@
+{
+ "cell": [
+  384,
+  262
+ ],
+ "anims": {
+  "idle": {
+   "frames": 4,
+   "fps": 7.5
+  },
+  "walk": {
+   "frames": 8,
+   "fps": 15
+  },
+  "die": {
+   "frames": 6,
+   "fps": 7.5
+  },
+  "attack": {
+   "frames": 4,
+   "fps": 10
+  }
+ },
+ "directions": 8,
+ "direction_order": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "source": "https://github.com/flareteam/flare-game (mods/fantasycore/images/enemies/skeleton.png)",
+ "license": "CC-BY-SA 3.0",
+ "author": "Clint Bellanger (Flare: Empyrean Campaign)",
+ "foot_x": 192,
+ "foot_y": 186
+}
