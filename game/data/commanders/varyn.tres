@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CommanderData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/commander_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "varyn"
+display_name = "Komutan Varyn"
+passive_name = "Savaş Narası"
+passive_text = "Savaşın ilk 4 saniyesi birlikler %30 hızlı saldırır."
+palette = {
+"h": "#e2c25a",
+"s": "#e3b48c",
+"e": "#1b1420",
+"a": "#d4a94a",
+"b": "#8a6a2a",
+"c": "#2f5fa8",
+"l": "#3a3446",
+"k": "#2b2228",
+"w": "sword"
+}

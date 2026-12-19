@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spell_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "ayIsigi"
+display_name = "Ay Işığı"
+unit_class = "sifa"
+cost = 2
+description = "En yaralı 3 dosta {v} can."
+values = PackedFloat32Array(130.0, 215.0, 340.0)
+icon_kind = "moon"

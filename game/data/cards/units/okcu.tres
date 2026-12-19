@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "okcu"
+display_name = "Orman Okçusu"
+race = "elf"
+unit_class = "okcu"
+cost = 2
+hp = 400.0
+atk = 58.0
+attack_speed = 0.85
+attack_range = 4.2
+armor = 10.0
+projectile = "arrow"
+big = false
+short = false
+palette = {
+"h": "#e8d48a",
+"s": "#f0c9a4",
+"e": "#1b1420",
+"a": "#3f7a4a",
+"b": "#2a4f31",
+"c": "#c9a35a",
+"l": "#3b4a35",
+"k": "#2a2a1e",
+"w": "bow",
+"ears": true
+}

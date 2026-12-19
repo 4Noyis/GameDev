@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "ay"
+display_name = "Ay Rahibesi"
+race = "elf"
+unit_class = "sifa"
+cost = 2
+hp = 420.0
+atk = 24.0
+attack_speed = 0.7
+attack_range = 3.6
+armor = 8.0
+projectile = "moon"
+big = false
+short = false
+palette = {
+"h": "#d8dcef",
+"s": "#f2d2bd",
+"e": "#1b1420",
+"a": "#3d4f8f",
+"b": "#26316a",
+"c": "#cfd6ff",
+"l": "#4a3f45",
+"k": "#1d2350",
+"o": "#bfe0ff",
+"w": "staff",
+"robe": true,
+"ears": true
+}

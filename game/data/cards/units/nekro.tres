@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "nekro"
+display_name = "Nekromant"
+race = "olu"
+unit_class = "buyu"
+cost = 2
+hp = 380.0
+atk = 32.0
+attack_speed = 0.7
+attack_range = 3.6
+armor = 8.0
+projectile = "soul"
+big = false
+short = false
+palette = {
+"h": "#2a1f33",
+"s": "#cbd2b8",
+"e": "#9cff6a",
+"a": "#3a2a4a",
+"b": "#1f1628",
+"c": "#9cff6a",
+"l": "#4a3f45",
+"k": "#140e1a",
+"o": "#9cff6a",
+"w": "staff",
+"robe": true
+}

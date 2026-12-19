@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "kemikok"
+display_name = "Kemik Okçu"
+race = "olu"
+unit_class = "okcu"
+cost = 2
+hp = 380.0
+atk = 56.0
+attack_speed = 0.85
+attack_range = 4.2
+armor = 8.0
+projectile = "arrow"
+big = false
+short = false
+palette = {
+"h": "#d9d4c3",
+"s": "#e8e3d0",
+"e": "#16101a",
+"a": "#4a3e52",
+"b": "#2d2533",
+"c": "#9cff6a",
+"l": "#d9d4c3",
+"k": "#b8b2a0",
+"w": "bow"
+}

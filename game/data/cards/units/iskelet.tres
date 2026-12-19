@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "iskelet"
+display_name = "İskelet Muhafız"
+race = "olu"
+unit_class = "tank"
+cost = 1
+hp = 600.0
+atk = 36.0
+attack_speed = 0.7
+attack_range = 1.0
+armor = 30.0
+projectile = ""
+big = false
+short = false
+palette = {
+"h": "#d9d4c3",
+"s": "#e8e3d0",
+"e": "#16101a",
+"a": "#5d5a52",
+"b": "#3a3832",
+"c": "#7a8f4a",
+"l": "#d9d4c3",
+"k": "#b8b2a0",
+"w": "shield",
+"sh": "#4d5a2f"
+}

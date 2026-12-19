@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CommanderData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/commander_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "morth"
+display_name = "Mezar Lordu Morth"
+passive_name = "Ölü Çağrısı"
+passive_text = "Her turda ilk ölen birliği %40 canla dirilir."
+palette = {
+"h": "#3a2a4a",
+"s": "#cfd5bf",
+"e": "#9cff6a",
+"a": "#2b2235",
+"b": "#17111d",
+"c": "#9cff6a",
+"l": "#4a3f45",
+"k": "#140e1a",
+"o": "#9cff6a",
+"w": "staff",
+"robe": true
+}
