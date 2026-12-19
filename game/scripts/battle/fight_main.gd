@@ -78,8 +78,14 @@ func unit_tex(id: String) -> Texture2D:
 
 func ui_icon(id: String) -> Texture2D:
 	if not _icons.has(id):
-		if CFG.is_spell(id) and CFG.spell(id).icon_path != "":
+		var card_art := "res://art/cards/%s.jpg" % id
+		var sheet := {} if CFG.is_spell(id) else CharacterSprites.load_unit(id)
+		if ResourceLoader.exists(card_art):
+			_icons[id] = load(card_art)
+		elif CFG.is_spell(id) and CFG.spell(id).icon_path != "":
 			_icons[id] = load(CFG.spell(id).icon_path)
+		elif not sheet.is_empty():
+			_icons[id] = sheet.portrait
 		else:
 			var img := PixelArt.icon_image(CFG.spell(id).icon_kind) if CFG.is_spell(id) else PixelArt.unit_image(CFG.unit(id).palette)
 			_icons[id] = PixelArt.scaled(img, 4)
@@ -360,7 +366,12 @@ func _consume_events() -> void:
 				audio.play("heal", 0.3)
 				arena.float_text(_body(e.target) + Vector3(0, 0.3, 0), "+%d" % e.amount, Color("#8dffb0"), 50)
 				arena.ring(Arena.to_world(e.target.pos), Color("#cfe0ff"), 0.8)
+			"melee":
+				if views.has(e.source):
+					views[e.source].play_attack()
 			"cast":
+				if views.has(e.source):
+					views[e.source].play_attack()
 				audio.play("cast_" + e.spell.id)
 				arena.float_text(_body(e.source) + Vector3(0, 0.6, 0), e.spell.display_name, Color("#ffe9a8"), 52)
 				arena.ring(Arena.to_world(e.source.pos), Color("#ffb347"), 0.7)
@@ -397,12 +408,17 @@ func _sync_battle() -> void:
 			p.x += f.face * 12.0 * sin(f.lunge / 0.18 * PI)
 		v.position = Arena.to_world(p)
 		v.set_bars(f.hp / f.max_hp, f.mana / 100.0)
-		v.set_state(f.face, f.flash > 0.0, f.slow > 0.0, f.dead_time, f.dead)
+		if not f.dead:
+			var aim: Vector2 = (f.target.pos - f.pos) if f.target != null and not f.target.dead else Vector2(f.face, 0.0)
+			v.face_toward(Arena.to_world(f.pos + aim) - Arena.to_world(f.pos))
+		v.set_state(f.face, f.flash > 0.0, f.slow > 0.0, f.dead_time, f.dead, get_process_delta_time() * speed)
 	var live := {}
 	for p in sim.projectiles:
 		live[p] = true
 		if not proj_views.has(p):
 			proj_views[p] = _make_projectile(p.kind)
+			if views.has(p.source):
+				views[p.source].play_attack()
 		proj_views[p].position = Arena.to_world(p.pos) + Vector3(0.0, 0.8, 0.0)
 	for p in proj_views.keys():
 		if not live.has(p):

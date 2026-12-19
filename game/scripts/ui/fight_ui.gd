@@ -94,7 +94,7 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 
 	# bench: portrait column, left edge
 	_roster = RosterView.new()
-	_roster.position = Vector2(24, 214)
+	_roster.position = Vector2(24, 262)
 	_roster.build(FightState.BENCH_SIZE)
 	_roster.slot_pressed.connect(func(i): bench_pressed.emit(i))
 	_roster.dropped.connect(func(d, i): roster_dropped.emit(d, i))
