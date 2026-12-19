@@ -14,6 +14,7 @@ var speed := 1
 var selection: Dictionary = {}
 var enemy_preview = null
 var views: Dictionary = {}
+var bench_views: Array = []
 var proj_views: Dictionary = {}
 var autoplay := false
 var _tex: Dictionary = {}
@@ -29,7 +30,6 @@ func _ready() -> void:
 	add_child(ui)
 	ui.setup(CFG, _portrait(CFG.player_commander), _portrait(CFG.enemy_commander))
 	ui.card_pressed.connect(_on_card)
-	ui.bench_pressed.connect(_on_bench)
 	ui.ready_pressed.connect(_on_ready)
 	ui.reroll_pressed.connect(_on_reroll)
 	ui.sell_pressed.connect(_on_sell)
@@ -84,6 +84,9 @@ func _clear_views() -> void:
 	for v in views.values():
 		v.queue_free()
 	views.clear()
+	for v in bench_views:
+		v.queue_free()
+	bench_views.clear()
 	for v in proj_views.values():
 		v.queue_free()
 	proj_views.clear()
@@ -108,7 +111,19 @@ func _rebuild_static() -> void:
 			var v := _add_view(CFG.unit(u.id), u.star, side, BattleSim.slot_pos(side, i), false)
 			v.set_selected(side == 0 and selection.get("kind", "") == "board" and selection.get("index", -1) == i)
 			views["%d_%d" % [side, i]] = v
+	_build_bench_views()
 	arena.update_slots(true, phase == "prep" and not selection.is_empty())
+
+
+func _build_bench_views() -> void:
+	for i in FightState.BENCH_SIZE:
+		var u = state.bench[i]
+		if u == null:
+			continue
+		var v := _add_view(CFG.unit(u.id), u.star, 0, Arena.bench_pos(i), false)
+		v.position.y = 0.14
+		v.set_selected(selection.get("kind", "") == "bench" and selection.get("index", -1) == i)
+		bench_views.append(v)
 
 
 func _refresh() -> void:
@@ -123,9 +138,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if phase != "prep":
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var slot := arena.pick_slot(event.position)
-		if slot >= 0:
-			_click_board(slot)
+		var hit := arena.pick(event.position)
+		if not hit.is_empty():
+			_click_slot(hit.kind, hit.index)
 		elif not selection.is_empty():
 			selection = {}
 			_refresh()
@@ -134,29 +149,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh()
 
 
-func _click_board(i: int) -> void:
+## Click on a board or bench slot: select a unit, or move/swap the selected one there.
+func _click_slot(kind: String, i: int) -> void:
+	var arr: Array = state.board if kind == "board" else state.bench
 	if selection.is_empty():
-		if state.board[i] != null:
-			selection = {"kind": "board", "index": i}
+		if arr[i] != null:
+			selection = {"kind": kind, "index": i}
+	elif selection.kind == kind and selection.index == i:
+		selection = {}
 	else:
-		var err := state.move_unit(selection.kind, selection.index, "board", i)
+		var err := state.move_unit(selection.kind, selection.index, kind, i)
 		if err != "":
 			ui.toast(err)
 			return
-		selection = {}
-	_refresh()
-
-
-func _on_bench(i: int) -> void:
-	if phase != "prep":
-		return
-	if selection.is_empty():
-		if state.bench[i] != null:
-			selection = {"kind": "bench", "index": i}
-	elif selection.kind == "bench" and selection.index == i:
-		selection = {}
-	else:
-		state.move_unit(selection.kind, selection.index, "bench", i)
 		selection = {}
 	_refresh()
 
@@ -233,6 +238,7 @@ func _start_battle() -> void:
 	_clear_views()
 	for f in sim.fighters:
 		views[f] = _add_view(f.data, f.star, f.side, f.pos, not f.spells.is_empty())
+	_build_bench_views()
 	arena.update_slots(false, false)
 	ui.refresh(state, phase, selection)
 	ui.show_banner(CFG.player_commander.passive_name + "!")

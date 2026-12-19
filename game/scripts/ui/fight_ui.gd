@@ -1,10 +1,10 @@
 class_name FightUI
 extends CanvasLayer
-## HUD for one fight, built in code: commanders, round, hand/market, bench,
-## spellbook, buttons, banner, toast and result panel. Emits intent signals only.
+## Full-screen HUD floating over the battlefield: commanders on top, the hand
+## as a fan of cards at the bottom, mana and reroll bottom-left, ready and speed
+## bottom-right, spellbook on the right. Emits intent signals only.
 
 signal card_pressed(index: int)
-signal bench_pressed(index: int)
 signal ready_pressed
 signal reroll_pressed
 signal sell_pressed
@@ -13,25 +13,28 @@ signal speed_changed(value: int)
 signal next_pressed
 
 const INK := Color("#efe4d6")
-const MUTE := Color("#9c8f86")
-const EMBER := Color("#c8402a")
+const MUTE := Color("#a89a8e")
+const EMBER := Color("#b8381f")
 const GOLD := Color("#d9b25f")
 const MANA := Color("#4f9fe0")
-const PANEL := Color(0.06, 0.045, 0.05, 0.92)
+const PANEL := Color(0.05, 0.035, 0.04, 0.86)
 
 var icon_provider: Callable
+var _cfg: FightConfig
 var _round: Label
 var _phase: Label
 var _bars: Array = []
 var _hp_labels: Array = []
-var _mana: Label
+var _mana_gem: Label
+var _mana_text: Label
 var _syn: Label
-var _hand: HBoxContainer
-var _bench: HBoxContainer
+var _hand: HandView
+var _hint: Label
+var _sel_panel: PanelContainer
 var _sel: Label
 var _sell: Button
-var _cancel: Button
 var _book: RichTextLabel
+var _book_panel: PanelContainer
 var _reroll: Button
 var _ready: Button
 var _speed_box: HBoxContainer
@@ -47,6 +50,7 @@ var _toast_tween: Tween
 
 
 func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture2D) -> void:
+	_cfg = cfg
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,15 +60,16 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	# top: commanders and round
 	var top := HBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 24
-	top.offset_right = -24
-	top.offset_top = 16
+	top.offset_left = 20
+	top.offset_right = -20
+	top.offset_top = 14
 	top.add_theme_constant_override("separation", 24)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
 	top.add_child(_commander(cfg.player_commander, player_portrait, false, cfg.start_hp))
 	var mid := VBoxContainer.new()
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.custom_minimum_size.x = 220
 	_round = _label("Tur 1/5", 40, INK)
 	_round.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_phase = _label("Hazırlık", 20, MUTE)
@@ -74,54 +79,108 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	top.add_child(mid)
 	top.add_child(_commander(cfg.enemy_commander, enemy_portrait, true, cfg.start_hp))
 
-	# banner and toast
-	_banner = _label("", 44, INK)
-	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_banner.offset_top = 170
-	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.add_theme_constant_override("outline_size", 12)
-	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_banner.modulate.a = 0.0
-	root.add_child(_banner)
-	_toast = _label("", 22, INK)
-	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_top = -380
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.add_theme_constant_override("outline_size", 10)
-	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_toast.modulate.a = 0.0
-	root.add_child(_toast)
-
-	# bottom panel
-	var bottom := PanelContainer.new()
-	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -340
-	bottom.add_theme_stylebox_override("panel", _box(PANEL, 0, Color("#3a2a26")))
-	root.add_child(bottom)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
-	bottom.add_child(margin)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	margin.add_child(col)
-
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 14)
-	col.add_child(row1)
-	_mana = _label("", 24, MANA)
-	row1.add_child(_mana)
 	_syn = _label("", 18, GOLD)
-	_syn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row1.add_child(_syn)
-	_reroll = _button("Yenile (1 mana)", func(): reroll_pressed.emit())
-	row1.add_child(_reroll)
-	_ready = _button("Hazırım", func(): ready_pressed.emit(), EMBER)
-	row1.add_child(_ready)
+	_syn.position = Vector2(24, 150)
+	_shadow(_syn)
+	root.add_child(_syn)
+
+	# spellbook, right edge
+	_book_panel = PanelContainer.new()
+	_book_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_book_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_book_panel.offset_right = -20
+	_book_panel.offset_top = -170
+	_book_panel.custom_minimum_size = Vector2(300, 0)
+	_book_panel.add_theme_stylebox_override("panel", _box(PANEL, 8, Color("#3a2a26"), 12))
+	_book = RichTextLabel.new()
+	_book.bbcode_enabled = true
+	_book.fit_content = true
+	_book.add_theme_font_size_override("normal_font_size", 16)
+	_book.add_theme_color_override("default_color", INK)
+	_book.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_panel.add_child(_book)
+	root.add_child(_book_panel)
+
+	# hand
+	_hand = HandView.new()
+	_hand.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hand.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hand.offset_left = -560
+	_hand.offset_right = 560
+	_hand.offset_top = -335
+	_hand.offset_bottom = -12
+	_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand.card_pressed.connect(func(i): card_pressed.emit(i))
+	root.add_child(_hand)
+	_hint = _label("", 17, MUTE)
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.offset_top = -372
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shadow(_hint)
+	root.add_child(_hint)
+
+	# bottom-left: mana and reroll
+	var left := VBoxContainer.new()
+	left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	left.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	left.offset_left = 28
+	left.offset_bottom = -24
+	left.add_theme_constant_override("separation", 10)
+	root.add_child(left)
+	_reroll = _button("Yenile (1)", func(): reroll_pressed.emit())
+	left.add_child(_reroll)
+	var mana_row := HBoxContainer.new()
+	mana_row.add_theme_constant_override("separation", 12)
+	var gem := PanelContainer.new()
+	gem.custom_minimum_size = Vector2(84, 84)
+	var gs := _box(Color("#1d4f86"), 42, Color("#9fd0ff"))
+	gs.set_border_width_all(4)
+	gem.add_theme_stylebox_override("panel", gs)
+	_mana_gem = _label("3", 40, Color.WHITE)
+	_mana_gem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mana_gem.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	gem.add_child(_mana_gem)
+	mana_row.add_child(gem)
+	_mana_text = _label("", 18, MANA)
+	_mana_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_shadow(_mana_text)
+	mana_row.add_child(_mana_text)
+	left.add_child(mana_row)
+
+	# selected unit, left above mana
+	_sel_panel = PanelContainer.new()
+	_sel_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_sel_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_sel_panel.offset_left = 24
+	_sel_panel.offset_bottom = -200
+	_sel_panel.custom_minimum_size = Vector2(320, 0)
+	_sel_panel.add_theme_stylebox_override("panel", _box(PANEL, 8, EMBER, 12))
+	var sv := VBoxContainer.new()
+	_sel = _label("", 17, INK)
+	_sel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sv.add_child(_sel)
+	var sh := HBoxContainer.new()
+	_sell = _button("Sat", func(): sell_pressed.emit())
+	sh.add_child(_sell)
+	sh.add_child(_button("Vazgeç", func(): cancel_pressed.emit()))
+	sv.add_child(sh)
+	_sel_panel.add_child(sv)
+	root.add_child(_sel_panel)
+
+	# bottom-right: ready and speed
+	var right := VBoxContainer.new()
+	right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	right.offset_right = -28
+	right.offset_bottom = -28
+	right.alignment = BoxContainer.ALIGNMENT_END
+	root.add_child(right)
 	_speed_box = HBoxContainer.new()
-	_timer = _label("30 sn", 22, INK)
-	_timer.custom_minimum_size.x = 80
+	_timer = _label("30 sn", 26, INK)
+	_timer.custom_minimum_size.x = 96
+	_shadow(_timer)
 	_speed_box.add_child(_timer)
 	for s in [1, 2, 4]:
 		var b := _button("%d×" % s, func(): speed_changed.emit(s))
@@ -129,53 +188,41 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 		b.button_pressed = s == 1
 		b.set_meta("speed", s)
 		_speed_box.add_child(b)
-	row1.add_child(_speed_box)
+	right.add_child(_speed_box)
+	_ready = _button("Hazırım", func(): ready_pressed.emit(), EMBER)
+	_ready.custom_minimum_size = Vector2(200, 72)
+	_ready.add_theme_font_size_override("font_size", 28)
+	right.add_child(_ready)
 
-	_hand = HBoxContainer.new()
-	_hand.add_theme_constant_override("separation", 10)
-	_hand.custom_minimum_size.y = 128
-	col.add_child(_hand)
+	# banner, toast, result
+	_banner = _label("", 46, INK)
+	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_banner.offset_top = 175
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_constant_override("outline_size", 14)
+	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_banner.modulate.a = 0.0
+	root.add_child(_banner)
+	_toast = _label("", 22, INK)
+	_toast.set_anchors_preset(Control.PRESET_CENTER)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast.offset_top = 80
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.add_theme_constant_override("outline_size", 10)
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_toast.modulate.a = 0.0
+	root.add_child(_toast)
 
-	var row3 := HBoxContainer.new()
-	row3.add_theme_constant_override("separation", 16)
-	col.add_child(row3)
-	_bench = HBoxContainer.new()
-	_bench.add_theme_constant_override("separation", 8)
-	row3.add_child(_bench)
-	var selcol := VBoxContainer.new()
-	selcol.custom_minimum_size.x = 330
-	_sel = _label("", 17, MUTE)
-	_sel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	selcol.add_child(_sel)
-	var selrow := HBoxContainer.new()
-	_sell = _button("Sat", func(): sell_pressed.emit())
-	_cancel = _button("Vazgeç", func(): cancel_pressed.emit())
-	selrow.add_child(_sell)
-	selrow.add_child(_cancel)
-	selcol.add_child(selrow)
-	row3.add_child(selcol)
-	_book = RichTextLabel.new()
-	_book.bbcode_enabled = true
-	_book.fit_content = true
-	_book.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_book.add_theme_font_size_override("normal_font_size", 17)
-	_book.add_theme_color_override("default_color", INK)
-	row3.add_child(_book)
-
-	# result panel
 	_result = PanelContainer.new()
 	_result.set_anchors_preset(Control.PRESET_CENTER)
 	_result.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_result.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_result.custom_minimum_size = Vector2(560, 0)
-	_result.add_theme_stylebox_override("panel", _box(Color(0.07, 0.05, 0.06, 0.96), 10, EMBER))
-	var rm := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		rm.add_theme_constant_override("margin_" + side, 28)
-	_result.add_child(rm)
+	_result.add_theme_stylebox_override("panel", _box(Color(0.06, 0.04, 0.05, 0.96), 10, EMBER, 28))
 	var rc := VBoxContainer.new()
 	rc.add_theme_constant_override("separation", 14)
-	rm.add_child(rc)
+	_result.add_child(rc)
 	_result_title = _label("", 48, INK)
 	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_text = _label("", 20, MUTE)
@@ -196,9 +243,9 @@ func _vignette() -> ColorRect:
 	var sh := Shader.new()
 	sh.code = """shader_type canvas_item;
 void fragment() {
-	vec2 p = UV - vec2(0.5, 0.42);
-	float v = smoothstep(0.32, 0.85, length(p * vec2(1.0, 1.25)));
-	COLOR = vec4(0.0, 0.0, 0.0, v * 0.82);
+	vec2 p = UV - vec2(0.5, 0.45);
+	float v = smoothstep(0.34, 0.9, length(p * vec2(1.0, 1.2)));
+	COLOR = vec4(0.0, 0.0, 0.0, v * 0.85);
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = sh
@@ -209,17 +256,13 @@ void fragment() {
 func _commander(c: CommanderData, portrait: Texture2D, enemy: bool, max_hp: int) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", _box(PANEL, 8, Color("#3a2a26")))
-	var m := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 10)
-	p.add_child(m)
+	p.add_theme_stylebox_override("panel", _box(PANEL, 8, Color("#3a2a26"), 10))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	m.add_child(h)
+	p.add_child(h)
 	var img := TextureRect.new()
 	img.texture = portrait
-	img.custom_minimum_size = Vector2(80, 80)
+	img.custom_minimum_size = Vector2(76, 76)
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -265,15 +308,19 @@ func _label(text: String, size: int, color: Color) -> Label:
 	return l
 
 
-func _box(bg: Color, radius: int, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
+func _shadow(l: Label) -> void:
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+
+
+func _box(bg: Color, radius: int, border := Color(0, 0, 0, 0), pad := 6) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.set_corner_radius_all(radius)
 	if border.a > 0.0:
 		s.set_border_width_all(1)
 		s.border_color = border
-	s.content_margin_left = 6
-	s.content_margin_right = 6
+	s.set_content_margin_all(pad)
 	return s
 
 
@@ -283,49 +330,12 @@ func _button(text: String, cb: Callable, accent := Color(0, 0, 0, 0)) -> Button:
 	b.custom_minimum_size = Vector2(0, 48)
 	b.add_theme_font_size_override("font_size", 20)
 	var base := accent if accent.a > 0.0 else Color("#241a1c")
-	b.add_theme_stylebox_override("normal", _box(base, 6, Color("#4a3832")))
-	b.add_theme_stylebox_override("hover", _box(base.lightened(0.12), 6, GOLD))
-	b.add_theme_stylebox_override("pressed", _box(base.darkened(0.2), 6, GOLD))
-	b.add_theme_stylebox_override("disabled", _box(Color("#161012"), 6, Color("#2a2022")))
+	b.add_theme_stylebox_override("normal", _box(base, 6, Color("#4a3832"), 12))
+	b.add_theme_stylebox_override("hover", _box(base.lightened(0.12), 6, GOLD, 12))
+	b.add_theme_stylebox_override("pressed", _box(base.darkened(0.2), 6, GOLD, 12))
+	b.add_theme_stylebox_override("disabled", _box(Color("#161012"), 6, Color("#2a2022"), 12))
 	b.add_theme_color_override("font_color", INK)
 	b.pressed.connect(cb)
-	return b
-
-
-func _card(cfg: FightConfig, state: FightState, id: String, i: int, active: bool) -> Button:
-	var sp := cfg.is_spell(id)
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(250, 124)
-	b.icon = icon_provider.call(id)
-	b.expand_icon = false
-	b.add_theme_constant_override("icon_max_width", 64)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.add_theme_font_size_override("font_size", 16)
-	b.add_theme_color_override("font_color", INK)
-	b.add_theme_color_override("font_disabled_color", MUTE)
-	var cost := cfg.cost_of(id)
-	var lines: Array = []
-	if sp:
-		var s := cfg.spell(id)
-		lines = ["[%d] %s" % [cost, s.display_name], "Büyü · " + FightConfig.class_name_tr(s.unit_class),
-			s.description.replace("{v}", str(int(s.values[0])))]
-		if not state.has_class(s.unit_class):
-			lines.append("Sahada %s yok: kitapta bekler" % FightConfig.class_name_tr(s.unit_class))
-	else:
-		var u := cfg.unit(id)
-		lines = ["[%d] %s" % [cost, u.display_name], "%s · %s" % [FightConfig.race_name(u.race), FightConfig.class_name_tr(u.unit_class)],
-			"Can %d · Saldırı %d%s" % [u.hp, u.atk, " · Menzilli" if u.attack_range > 1.0 else ""]]
-		var own := state.copies(state.board, state.bench, id, 1)
-		if own > 0:
-			lines.append("3. kopya: ★2!" if own >= 2 else "Sende %d/3" % own)
-	b.text = "\n".join(lines)
-	var bg := Color("#1b1d2a") if sp else Color("#241a1c")
-	b.add_theme_stylebox_override("normal", _box(bg, 8, Color("#4a3832")))
-	b.add_theme_stylebox_override("hover", _box(bg.lightened(0.1), 8, GOLD))
-	b.add_theme_stylebox_override("disabled", _box(bg.darkened(0.4), 8, Color("#2a2022")))
-	b.disabled = not active or state.mana < cost
-	b.pressed.connect(func(): card_pressed.emit(i))
 	return b
 
 
@@ -338,74 +348,49 @@ func refresh(state: FightState, phase: String, selection: Dictionary) -> void:
 		_bars[k].value = hps[k]
 		_hp_labels[k].text = "%d / %d can" % [hps[k], cfg.start_hp]
 	var prep := phase == "prep"
-	_mana.text = "Mana %d / %d" % [state.mana, state.round_mana()]
+	_mana_gem.text = str(state.mana)
+	_mana_text.text = "mana\n/ %d" % state.round_mana()
 	var rc := state.race_counts(state.board)
 	var syn: Array = []
 	for r in rc:
 		syn.append("%s %d · %s" % [FightConfig.race_name(r), rc[r], cfg.race_bonus_text(r, rc[r])])
-	_syn.text = "   ".join(syn)
+	_syn.text = "\n".join(syn)
 	_reroll.visible = prep or phase == "enemy"
-	_ready.visible = _reroll.visible
 	_reroll.disabled = not prep or state.mana < cfg.reroll_cost
 	_reroll.text = "Yenile (%d mana)" % cfg.reroll_cost
+	_ready.visible = prep or phase == "enemy"
 	_ready.disabled = not prep
 	_speed_box.visible = phase == "battle"
-
-	for c in _hand.get_children():
-		c.queue_free()
-	for i in state.hand.size():
-		_hand.add_child(_card(cfg, state, state.hand[i], i, prep))
-	if state.hand.is_empty():
-		_hand.add_child(_label("Elde kart kalmadı. Yenile ile yeni el çekebilirsin." if prep else "Yeni el bir sonraki turun başında gelir.", 18, MUTE))
-
-	for c in _bench.get_children():
-		c.queue_free()
-	for i in state.bench.size():
-		var u = state.bench[i]
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(96, 96)
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		b.add_theme_font_size_override("font_size", 15)
-		var picked: bool = selection.get("kind", "") == "bench" and selection.get("index", -1) == i
-		b.add_theme_stylebox_override("normal", _box(Color("#1a1315"), 8, EMBER if picked else Color("#3a2a26")))
-		b.add_theme_stylebox_override("hover", _box(Color("#241a1c"), 8, GOLD))
-		if u != null:
-			b.icon = icon_provider.call(u.id)
-			b.expand_icon = true
-			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			b.text = "★".repeat(u.star)
-			b.add_theme_color_override("font_color", GOLD)
-		else:
-			b.text = "boş"
-			b.add_theme_color_override("font_color", MUTE)
-		b.disabled = not prep
-		b.pressed.connect(func(): bench_pressed.emit(i))
-		_bench.add_child(b)
+	_hand.show_hand(cfg, state, icon_provider, prep)
 
 	var su = null
 	if not selection.is_empty():
 		su = (state.bench if selection.kind == "bench" else state.board)[selection.index]
+	_sel_panel.visible = su != null and prep
 	if su != null:
 		var d := cfg.unit(su.id)
 		var m: float = cfg.star_mult[su.star - 1]
-		_sel.text = "%s %s\n%s · %s · Can %d · Saldırı %d" % [d.display_name, "★".repeat(su.star), FightConfig.race_name(d.race),
+		_sel.text = "%s %s\n%s · %s\nCan %d · Saldırı %d" % [d.display_name, "★".repeat(su.star), FightConfig.race_name(d.race),
 			FightConfig.class_name_tr(d.unit_class), roundi(d.hp * m), roundi(d.atk * m)]
 		_sell.text = "Sat (+%d mana)" % (d.cost * int(pow(3, su.star - 1)))
+	if not prep:
+		_hint.text = ""
+	elif su != null:
+		_hint.text = "Bir saha ya da yedek yuvasına tıkla"
+	elif state.bench.any(func(u): return u != null):
+		_hint.text = "Kart almak için tıkla · Yedekteki birliğe, sonra sahadaki yuvaya tıkla"
 	else:
-		_sel.text = "Yedekteki bir birliği seç, sonra savaş alanında soldaki bir yuvaya tıkla." if prep else ""
-	_sell.visible = su != null
-	_cancel.visible = su != null
+		_hint.text = "Kart almak için tıkla"
 
-	var book := "[color=#9c8f86]Büyü kitabı[/color]\n"
+	var book := "[color=#a89a8e]Büyü kitabı[/color]\n"
 	if state.spells.is_empty():
-		book += "[color=#9c8f86]Henüz büyü yok. Büyü kartları burada birikir.[/color]"
+		book += "[color=#a89a8e]Henüz büyü yok.[/color]"
 	for s in state.spells:
 		var sp := cfg.spell(s.id)
 		var ok := state.has_class(sp.unit_class)
-		book += "%s %s  [color=%s]%s[/color]\n" % [sp.display_name, "★".repeat(s.star), "#6fbf7a" if ok else "#d9b25f",
+		book += "%s %s\n[color=%s]%s[/color]\n" % [sp.display_name, "★".repeat(s.star), "#6fbf7a" if ok else "#d9b25f",
 			"Hazır" if ok else "Bekliyor: sahada %s gerek" % FightConfig.class_name_tr(sp.unit_class)]
-	_book.text = book
+	_book.text = book.strip_edges()
 
 
 func set_speed(s: int) -> void:

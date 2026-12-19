@@ -2,3 +2,7 @@
 *.tmp
 /game/.godot/
 /game/build/
+
+# Gelen asset’ler lisansları kontrol edilene kadar repoya girmez (repo public)
+/game/art/_incoming/*
+!/game/art/_incoming/README.md
