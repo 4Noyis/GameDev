@@ -70,7 +70,7 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	var mid := VBoxContainer.new()
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	mid.custom_minimum_size.x = 220
-	_round = _label("Tur 1/5", 40, INK)
+	_round = _title("Tur 1/5", 40, INK)
 	_round.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_phase = _label("Hazırlık", 20, MUTE)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -195,7 +195,7 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	right.add_child(_ready)
 
 	# banner, toast, result
-	_banner = _label("", 46, INK)
+	_banner = _title("", 46, INK)
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.offset_top = 175
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -219,11 +219,15 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	_result.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_result.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_result.custom_minimum_size = Vector2(560, 0)
-	_result.add_theme_stylebox_override("panel", _box(Color(0.06, 0.04, 0.05, 0.96), 10, EMBER, 28))
+	var panel_tex := StyleBoxTexture.new()
+	panel_tex.texture = load("res://art/ui/modal_panel/panel.png")
+	panel_tex.set_texture_margin_all(16.0)
+	panel_tex.set_content_margin_all(40.0)
+	_result.add_theme_stylebox_override("panel", panel_tex)
 	var rc := VBoxContainer.new()
 	rc.add_theme_constant_override("separation", 14)
 	_result.add_child(rc)
-	_result_title = _label("", 48, INK)
+	_result_title = _title("", 48, INK)
 	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_text = _label("", 20, MUTE)
 	_result_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -269,7 +273,7 @@ func _commander(c: CommanderData, portrait: Texture2D, enemy: bool, max_hp: int)
 	img.flip_h = enemy
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var name_l := _label(c.display_name, 24, INK)
+	var name_l := _title(c.display_name, 24, INK)
 	var bar := ProgressBar.new()
 	bar.max_value = max_hp
 	bar.value = max_hp
@@ -297,6 +301,25 @@ func _commander(c: CommanderData, portrait: Texture2D, enemy: bool, max_hp: int)
 		h.add_child(img)
 		h.add_child(v)
 	return p
+
+
+static var _title_font: FontVariation
+
+
+## Cinzel for titles, names and buttons; the default font catches glyphs it lacks (★).
+static func title_font() -> FontVariation:
+	if _title_font == null:
+		_title_font = FontVariation.new()
+		_title_font.base_font = load("res://art/fonts/cinzel/Cinzel-Variable.ttf")
+		_title_font.variation_opentype = {"wght": 700}
+		_title_font.fallbacks = [ThemeDB.fallback_font]
+	return _title_font
+
+
+func _title(text: String, size: int, color: Color) -> Label:
+	var l := _label(text, size, color)
+	l.add_theme_font_override("font", title_font())
+	return l
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -329,6 +352,7 @@ func _button(text: String, cb: Callable, accent := Color(0, 0, 0, 0)) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 48)
 	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_override("font", title_font())
 	var base := accent if accent.a > 0.0 else Color("#241a1c")
 	b.add_theme_stylebox_override("normal", _box(base, 6, Color("#4a3832"), 12))
 	b.add_theme_stylebox_override("hover", _box(base.lightened(0.12), 6, GOLD, 12))

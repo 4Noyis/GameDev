@@ -11,3 +11,4 @@ cost = 3
 description = "Tüm düşmanlara {v} hasar, 2 sn yavaşlatır."
 values = PackedFloat32Array(75.0, 125.0, 200.0)
 icon_kind = "ice"
+icon_path = "res://art/ui/spell_icons/ice-sky-1.png"

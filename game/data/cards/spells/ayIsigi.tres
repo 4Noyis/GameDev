@@ -11,3 +11,4 @@ cost = 2
 description = "En yaralı 3 dosta {v} can."
 values = PackedFloat32Array(130.0, 215.0, 340.0)
 icon_kind = "moon"
+icon_path = "res://art/ui/spell_icons/beam-sky-2.png"

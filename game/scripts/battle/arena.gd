@@ -106,29 +106,171 @@ func _build_environment() -> void:
 
 
 func _build_room() -> void:
-	var floor_tex := ImageTexture.create_from_image(PixelArt.stone_tile(3))
-	var wall_tex := ImageTexture.create_from_image(PixelArt.brick_wall(7))
-	var floor := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(20.0, 12.0)
-	floor.mesh = pm
-	floor.material_override = _mat(floor_tex, Vector3(10.0, 6.0, 1.0))
-	floor.position = Vector3(0.0, 0.0, 1.0)
-	add_child(floor)
+	# Outer floor: cobblestone; the fighting ground is an inset of monastery stone.
+	_plane(Vector2(20.0, 12.0), Vector3(0.0, 0.0, 1.0), _pbr("cobblestone_floor_04", Vector3(7.0, 4.2, 1.0)))
+	_plane(Vector2(11.0, 5.6), Vector3(0.0, 0.004, 0.2), _pbr("monastery_stone_floor", Vector3(3.6, 1.8, 1.0)))
+	# Walkway of slabs along the back wall, under the pillars.
+	_plane(Vector2(20.0, 1.6), Vector3(0.0, 0.006, -2.6), _pbr("slab_tiles", Vector3(10.0, 0.8, 1.0), Color(0.8, 0.8, 0.8)))
+	# Planked dais under the bench.
+	_plane(Vector2(6.8, 2.2), Vector3(-3.2, 0.006, 3.7), _pbr("Planks037A", Vector3(3.0, 1.0, 1.0), Color(0.75, 0.7, 0.65)))
 
-	_box(Vector3(20.0, 6.0, 0.6), Vector3(0.0, 3.0, -3.6), _mat(wall_tex, Vector3(10.0, 3.0, 1.0)))
-	var pillar_mat := _mat(wall_tex, Vector3(1.0, 3.0, 1.0), Color("#c8b8d0"))
+	var wall := _pbr("castle_wall_slates", Vector3(7.0, 2.1, 1.0))
+	_box(Vector3(20.0, 6.0, 0.6), Vector3(0.0, 3.0, -3.6), wall)
+	var pillar := _pbr("Rock030", Vector3(0.6, 2.4, 1.0), Color(0.85, 0.8, 0.8))
+	var plinth := _pbr("Rock058", Vector3(0.8, 0.3, 1.0))
 	for x in [-7.2, 0.0, 7.2]:
-		_box(Vector3(0.9, 5.6, 0.9), Vector3(x, 2.8, -3.0), pillar_mat)
-		_box(Vector3(1.2, 0.35, 1.2), Vector3(x, 0.17, -3.0), pillar_mat)
+		_box(Vector3(0.9, 5.6, 0.9), Vector3(x, 2.8, -3.0), pillar)
+		_box(Vector3(1.2, 0.35, 1.2), Vector3(x, 0.17, -3.0), plinth)
 	# Only the far walls: the camera looks in from the open near corner.
-	_box(Vector3(0.6, 6.0, 12.0), Vector3(-10.0, 3.0, 2.0), _mat(wall_tex, Vector3(6.0, 3.0, 1.0)))
+	_box(Vector3(0.6, 6.0, 12.0), Vector3(-10.0, 3.0, 2.0), _pbr("mossy_stone_wall", Vector3(4.0, 2.0, 1.0)))
 
 	_banner(Vector3(-4.6, 3.3, -3.28), Color("#2f5fa8"), Color("#e6c35c"))
 	_banner(Vector3(4.6, 3.3, -3.28), Color("#4e6b2c"), Color("#d9d4c3"))
 	for x in [-2.6, 2.6]:
-		_torch(Vector3(x, 2.4, -3.2))
-	_torch(Vector3(-9.6, 2.4, 0.5))
+		_torch(Vector3(x, 2.4, -3.28), "torch")
+	_torch(Vector3(-9.68, 2.4, 0.5), "torch_side")
+
+	# Props around the edges, clear of the fighting ground.
+	_prop("gothic_statue", Vector3(-4.6, 0.0, -2.75), 0.0, 1.05)
+	_prop("gothic_statue", Vector3(4.6, 0.0, -2.75), 0.0, 1.05)
+	_prop("wooden_barrels_01", Vector3(-8.7, 0.0, -1.9), 30.0)
+	_prop("wine_barrel_01", Vector3(-9.1, 0.0, 1.6), 0.0)
+	_prop("wooden_crate_01", Vector3(-8.6, 0.0, 3.1), 75.0)
+	_prop("wooden_bucket_01", Vector3(-7.8, 0.0, 3.9), 0.0)
+	_prop("treasure_chest", Vector3(8.2, 0.0, -1.8), -35.0)
+	_prop("rock_moss_set_01", Vector3(9.0, 0.0, 0.4), 20.0, 0.6)
+	_prop("stone_fire_pit", Vector3(7.3, 0.0, 2.7), 0.0)
+	_fire(Vector3(7.3, 0.25, 2.7))
+	for x in [-6.4, 0.4]:
+		_lamp_stand(Vector3(x, 0.0, 3.9))
+
+
+func _plane(size: Vector2, pos: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.position = pos
+	add_child(mi)
+
+
+## PBR material from a texture set in art/textures/<id>/ (Poly Haven or ambientCG naming).
+func _pbr(id: String, uv: Vector3, tint := Color.WHITE) -> StandardMaterial3D:
+	var dir := "res://art/textures/%s/" % id
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.uv1_scale = uv
+	m.normal_enabled = true
+	if ResourceLoader.exists(dir + "%s_diff_1k.jpg" % id):
+		m.albedo_texture = load(dir + "%s_diff_1k.jpg" % id)
+		m.normal_texture = load(dir + "%s_nor_gl_1k.jpg" % id)
+		var arm: Texture2D = load(dir + "%s_arm_1k.jpg" % id)
+		m.roughness_texture = arm
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.ao_enabled = true
+		m.ao_texture = arm
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	else:
+		m.albedo_texture = load(dir + "%s_1K-JPG_Color.jpg" % id)
+		m.normal_texture = load(dir + "%s_1K-JPG_NormalGL.jpg" % id)
+		m.roughness_texture = load(dir + "%s_1K-JPG_Roughness.jpg" % id)
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _prop(id: String, pos: Vector3, yaw_deg: float, scl := 1.0) -> void:
+	var scene: PackedScene = load("res://art/models/%s/%s.gltf" % [id, id])
+	var n: Node3D = scene.instantiate()
+	n.position = pos
+	n.rotation_degrees.y = yaw_deg
+	n.scale = Vector3.ONE * scl
+	add_child(n)
+
+
+func _sprite_prop(file: String, height: float) -> Sprite3D:
+	var sp := Sprite3D.new()
+	sp.texture = load("res://art/props/torches/%s.png" % file)
+	sp.pixel_size = height / float(sp.texture.get_height())
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.shaded = true
+	add_child(sp)
+	return sp
+
+
+func _flame(pos: Vector3, energy: float, rng: float) -> void:
+	var flame := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.11
+	sm.height = 0.3
+	flame.mesh = sm
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(1.0, 0.6, 0.25)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.55, 0.2)
+	fm.emission_energy_multiplier = 6.0
+	flame.material_override = fm
+	flame.position = pos
+	add_child(flame)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.58, 0.3)
+	light.light_energy = energy
+	light.omni_range = rng
+	light.shadow_enabled = true
+	light.position = pos + Vector3(0.0, 0.1, 0.4)
+	add_child(light)
+	_torches.append([light, flame, randf() * 10.0, energy])
+
+
+## Fire in the stone pit: a light, a glowing core and rising embers.
+func _fire(pos: Vector3) -> void:
+	_flame(pos + Vector3(0.0, 0.15, 0.0), 3.0, 7.0)
+	var p := CPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 1.2
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.35
+	p.direction = Vector3.UP
+	p.spread = 15.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.4
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.22, 0.22)
+	var m := StandardMaterial3D.new()
+	var glow := GradientTexture2D.new()
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1.0, 0.5)
+	var gg := Gradient.new()
+	gg.set_color(0, Color(1, 1, 1, 1))
+	gg.set_color(1, Color(1, 1, 1, 0))
+	glow.gradient = gg
+	m.albedo_texture = glow
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	qm.material = m
+	p.mesh = qm
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.75, 0.3, 0.9))
+	g.set_color(1, Color(0.8, 0.15, 0.05, 0.0))
+	p.color_ramp = g
+	p.position = pos
+	add_child(p)
+
+
+func _lamp_stand(pos: Vector3) -> void:
+	var sp := _sprite_prop("lamp_stand", 1.9)
+	sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sp.position = pos + Vector3(0.0, 0.95, 0.0)
+	_flame(pos + Vector3(0.0, 1.78, 0.0), 1.4, 4.0)
 
 
 func _banner(pos: Vector3, col: Color, emblem: Color) -> void:
@@ -147,32 +289,13 @@ func _banner(pos: Vector3, col: Color, emblem: Color) -> void:
 	_box(Vector3(1.4, 0.08, 0.08), pos + Vector3(0.0, 1.04, 0.0), rod)
 
 
-func _torch(pos: Vector3) -> void:
-	var bracket := StandardMaterial3D.new()
-	bracket.albedo_color = Color("#4a3a2a")
-	_box(Vector3(0.12, 0.5, 0.12), pos + Vector3(0.0, -0.3, 0.0), bracket)
-	var flame := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.13
-	sm.height = 0.34
-	flame.mesh = sm
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.albedo_color = Color(1.0, 0.6, 0.25)
-	fm.emission_enabled = true
-	fm.emission = Color(1.0, 0.55, 0.2)
-	fm.emission_energy_multiplier = 6.0
-	flame.material_override = fm
-	flame.position = pos
-	add_child(flame)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.58, 0.3)
-	light.light_energy = 2.6
-	light.omni_range = 9.0
-	light.shadow_enabled = true
-	light.position = pos + Vector3(0.0, 0.1, 0.5)
-	add_child(light)
-	_torches.append([light, flame, randf() * 10.0])
+## Iron wall torch: a sprite on the wall with a flame in its cup.
+func _torch(pos: Vector3, file: String) -> void:
+	var sp := _sprite_prop(file, 0.95)
+	sp.position = pos
+	if file == "torch_side":
+		sp.rotation_degrees.y = 90.0
+	_flame(pos + Vector3(0.0, 0.38, 0.12), 2.6, 9.0)
 
 
 static func bench_pos(i: int) -> Vector2:
@@ -270,7 +393,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	for t in _torches:
 		var f: float = sin(_time * 11.0 + t[2]) * 0.5 + sin(_time * 17.3 + t[2] * 2.0) * 0.5
-		t[0].light_energy = 2.6 + f * 0.35
+		t[0].light_energy = t[3] * (1.0 + f * 0.13)
 		t[1].scale = Vector3(1.0, 1.0 + f * 0.12, 1.0)
 
 

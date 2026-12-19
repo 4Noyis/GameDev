@@ -53,15 +53,22 @@ func setup(cfg: FightConfig, state: FightState, card_id: String, art: Texture2D,
 	ab.border_color = border.darkened(0.35)
 	art_bg.add_theme_stylebox_override("panel", ab)
 	add_child(art_bg)
+	# Clip box so painted art can cover the window without spilling over the card.
+	var clip := Control.new()
+	clip.position = art_bg.position + Vector2(4, 4)
+	clip.size = art_bg.size - Vector2(8, 8)
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(clip)
 	var tex := TextureRect.new()
 	tex.texture = art
-	tex.position = art_bg.position + Vector2(4, 4)
-	tex.size = art_bg.size - Vector2(8, 8)
+	tex.size = clip.size
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var painted := art != null and art.get_width() >= 128
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if painted else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if painted else CanvasItem.TEXTURE_FILTER_NEAREST
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(tex)
+	clip.add_child(tex)
 
 	# name plate
 	var plate := Panel.new()
@@ -76,6 +83,7 @@ func setup(cfg: FightConfig, state: FightState, card_id: String, art: Texture2D,
 	plate.add_theme_stylebox_override("panel", pb)
 	add_child(plate)
 	var title := _label(cfg.card_name(id), 17, INK, plate.position, plate.size)
+	title.add_theme_font_override("font", FightUI.title_font())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.clip_text = true

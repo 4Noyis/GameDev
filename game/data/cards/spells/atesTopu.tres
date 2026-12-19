@@ -11,3 +11,4 @@ cost = 2
 description = "Hedefe {v} hasar, yakınındakilere yarısı."
 values = PackedFloat32Array(170.0, 280.0, 450.0)
 icon_kind = "fire"
+icon_path = "res://art/ui/spell_icons/rock-orange-1.png"
