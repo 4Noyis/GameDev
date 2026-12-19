@@ -12,6 +12,7 @@ signal sell_pressed
 signal cancel_pressed
 signal speed_changed(value: int)
 signal next_pressed
+signal quality_pressed
 signal bench_pressed(index: int)
 signal roster_dropped(data: Dictionary, index: int)
 
@@ -43,6 +44,7 @@ var _book_panel: PanelContainer
 var _reroll: Button
 var _ready: Button
 var _speed_box: HBoxContainer
+var _quality: Button
 var _timer: Label
 var _banner: Label
 var _toast: Label
@@ -84,6 +86,12 @@ func setup(cfg: FightConfig, player_portrait: Texture2D, enemy_portrait: Texture
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(_round)
 	mid.add_child(_phase)
+	_quality = _button("Grafik: Yüksek", func(): quality_pressed.emit())
+	_quality.custom_minimum_size = Vector2(0, 34)
+	_quality.add_theme_font_size_override("font_size", 15)
+	_quality.tooltip_text = "Grafik kalitesi: Yüksek, Orta, Düşük"
+	_quality.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mid.add_child(_quality)
 	top.add_child(mid)
 	top.add_child(_commander(cfg.enemy_commander, enemy_portrait, true, cfg.start_hp))
 
@@ -444,6 +452,10 @@ func add_gold_preview(amount: int) -> void:
 	var t := create_tween()
 	t.tween_property(_gold_gem, "scale", Vector2(1.3, 1.3), 0.08)
 	t.tween_property(_gold_gem, "scale", Vector2.ONE, 0.15)
+
+
+func set_quality(level_name: String) -> void:
+	_quality.text = "Grafik: %s" % level_name
 
 
 func set_speed(s: int) -> void:
