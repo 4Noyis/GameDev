@@ -6,9 +6,12 @@ extends Node3D
 
 const FIELD_CENTER := Vector2(480.0, 300.0)
 const FIELD_SCALE := Vector2(1.0 / 64.0, 1.0 / 48.0)
+## Bench: a row in front of the player's lines, nearer the camera, in field units.
+const BENCH_Y := 478.0
 
 var camera: Camera3D
 var slot_rings: Array = []   # [side][i] -> MeshInstance3D
+var bench_rings: Array = []
 var _torches: Array = []
 var _time := 0.0
 
@@ -78,7 +81,7 @@ func _build_environment() -> void:
 	camera.near = 0.1
 	camera.far = 100.0
 	add_child(camera)
-	var target := Vector3(0.3, 0.0, 2.3)
+	var target := Vector3(-0.2, 0.0, 1.5)
 	var dir := Vector3(sin(deg_to_rad(45.0)), 0.0, cos(deg_to_rad(45.0))) * cos(deg_to_rad(30.0)) + Vector3(0.0, sin(deg_to_rad(30.0)), 0.0)
 	camera.position = target + dir * 30.0
 	camera.look_at(target)
@@ -90,15 +93,16 @@ func _build_environment() -> void:
 	moon.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
 	add_child(moon)
 
-	# Pool of firelight over the battle line.
-	var pool := OmniLight3D.new()
-	pool.light_color = Color(1.0, 0.5, 0.28)
-	pool.light_energy = 3.2
-	pool.omni_range = 9.5
-	pool.omni_attenuation = 1.2
-	pool.shadow_enabled = true
-	pool.position = Vector3(0.6, 3.4, 1.6)
-	add_child(pool)
+	# Pools of firelight over each army.
+	for x in [-3.0, 3.0]:
+		var pool := OmniLight3D.new()
+		pool.light_color = Color(1.0, 0.5, 0.28) if x < 0.0 else Color(0.85, 0.55, 0.45)
+		pool.light_energy = 2.6
+		pool.omni_range = 7.0
+		pool.omni_attenuation = 1.2
+		pool.shadow_enabled = true
+		pool.position = Vector3(x, 3.2, 1.4)
+		add_child(pool)
 
 
 func _build_room() -> void:
@@ -171,36 +175,70 @@ func _torch(pos: Vector3) -> void:
 	_torches.append([light, flame, randf() * 10.0])
 
 
+static func bench_pos(i: int) -> Vector2:
+	return Vector2(120.0 + i * 62.0, BENCH_Y)
+
+
+func _ring_mesh(pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.42
+	tm.outer_radius = 0.5
+	tm.rings = 24
+	mi.mesh = tm
+	mi.scale = Vector3(1.0, 0.05, 0.7)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 1, 1, 0.3)
+	mi.material_override = m
+	mi.position = pos + Vector3(0.0, 0.02, 0.0)
+	add_child(mi)
+	return mi
+
+
 func _build_slots() -> void:
 	for side in 2:
 		var row: Array = []
 		for i in 6:
-			var mi := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 0.42
-			tm.outer_radius = 0.5
-			tm.rings = 24
-			mi.mesh = tm
-			mi.scale = Vector3(1.0, 0.05, 0.7)
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color = Color(1, 1, 1, 0.3)
-			mi.material_override = m
-			mi.position = to_world(BattleSim.slot_pos(side, i)) + Vector3(0.0, 0.02, 0.0)
-			add_child(mi)
-			row.append(mi)
+			row.append(_ring_mesh(to_world(BattleSim.slot_pos(side, i))))
 		slot_rings.append(row)
-	for side in 2:
-		for col in 2:
-			var l := Label3D.new()
-			l.text = "ön" if col == 0 else "arka"
-			l.font_size = 40
-			l.pixel_size = 0.006
-			l.modulate = Color(1, 1, 1, 0.55)
-			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			l.position = to_world(BattleSim.slot_pos(side, col * 3)) + Vector3(0.0, 0.05, -0.85)
-			add_child(l)
+
+	# Bench: a dark wooden platform behind the player's lines.
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("#2b1d16")
+	wood.roughness = 0.85
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color("#5a4126")
+	trim.metallic = 0.3
+	var a := to_world(bench_pos(0))
+	var b := to_world(bench_pos(5))
+	var mid := (a + b) / 2.0
+	var length := b.x - a.x + 1.2
+	_box(Vector3(length, 0.14, 1.4), Vector3(mid.x, 0.07, mid.z), wood)
+	_box(Vector3(0.12, 0.05, 1.5), Vector3(a.x - 0.6, 0.16, mid.z), trim)
+	_box(Vector3(0.12, 0.05, 1.5), Vector3(b.x + 0.6, 0.16, mid.z), trim)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.6, 0.35)
+	lamp.light_energy = 1.6
+	lamp.omni_range = 4.5
+	lamp.position = mid + Vector3(0.0, 2.2, 0.4)
+	add_child(lamp)
+	for i in 6:
+		var r := _ring_mesh(to_world(bench_pos(i)) + Vector3(0.0, 0.14, 0.0))
+		bench_rings.append(r)
+	_floor_label("yedek", Vector3(mid.x + 0.4, 0.2, mid.z + 1.15))
+
+
+func _floor_label(text: String, pos: Vector3) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 40
+	l.pixel_size = 0.006
+	l.modulate = Color(1, 1, 1, 0.55)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position = pos
+	add_child(l)
 
 
 func _build_dust() -> void:
@@ -247,20 +285,25 @@ func update_slots(visible_rings: bool, highlight: bool) -> void:
 				m.albedo_color = Color(0.6, 1.0, 0.4, 0.18)
 			else:
 				m.albedo_color = Color(1.0, 0.42, 0.24, 0.9) if highlight else Color(1, 0.93, 1, 0.35)
+	for mi in bench_rings:
+		mi.visible = visible_rings
+		var m: StandardMaterial3D = mi.material_override
+		m.albedo_color = Color(1.0, 0.42, 0.24, 0.9) if highlight else Color(0.85, 0.7, 0.5, 0.3)
 
 
-## Player slot under the mouse, by screen distance to the slot or the unit body.
-func pick_slot(mouse: Vector2) -> int:
-	var best := -1
-	var best_d := 70.0
-	for i in 6:
-		var w := to_world(BattleSim.slot_pos(0, i))
-		for h in [0.0, 0.7]:
-			var sp := camera.unproject_position(w + Vector3(0.0, h, 0.0))
-			var d := sp.distance_to(mouse)
-			if d < best_d:
-				best_d = d
-				best = i
+## Player board or bench slot under the mouse, by screen distance to the slot
+## or to the unit's body. Returns {} or {kind: "board"/"bench", index}.
+func pick(mouse: Vector2) -> Dictionary:
+	var best := {}
+	var best_d := 60.0
+	for kind in ["board", "bench"]:
+		for i in 6:
+			var w := to_world(BattleSim.slot_pos(0, i) if kind == "board" else bench_pos(i))
+			for h in [0.0, 0.7]:
+				var d := camera.unproject_position(w + Vector3(0.0, h, 0.0)).distance_to(mouse)
+				if d < best_d:
+					best_d = d
+					best = {"kind": kind, "index": i}
 	return best
 
 
