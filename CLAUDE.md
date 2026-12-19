@@ -15,6 +15,13 @@ Kart tabanlı auto battler, deck builder, light roguelike. Tek oyunculu. Oyuncu 
 
 HD-2D: 3D ortamda pixel art karakterler (Octopath Traveler benzeri). Karakterler `Sprite3D` / `AnimatedSprite3D` ile billboard, ortam 3D mesh. Pixel art için texture filtresi nearest (proje varsayılanı). Kaynak sprite'lar Aseprite'ta (`art/aseprite/`), dışa aktarılan PNG'ler `art/sprites/`.
 
+## Git akışı
+
+- Depo: https://github.com/4Noyis/GameDev (public). `main` her zaman çalışır durumda kalır, doğrudan main'e commit atılmaz.
+- Her değişiklik ayrı bir branch'te yapılır; yanlış giden bir iş branch silinerek geri alınır.
+- Claude'un açtığı her branch'in adı `GünAySaatDakika-claude` ile biter, zaman yerel saatle `date +%d%m%H%M` çıktısıdır. Örnek: `feature/battle-sim-19122147-claude`.
+- Branch push'lanır, main'e birleştirme kullanıcının onayıyla yapılır.
+
 ## Kurallar
 
 - Oyun mantığı (dövüş simülasyonu, ekonomi, kart birleşme) görselden ayrı, saf GDScript sınıflarında olsun ki headless test edilebilsin.
