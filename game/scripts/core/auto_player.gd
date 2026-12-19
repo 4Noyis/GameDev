@@ -4,14 +4,23 @@ extends RefCounted
 ## Used by tests and by `--autoplay` runs.
 
 
+## Gold at which the bot refreshes its hand when nothing in it is buyable.
+const REROLL_AT := 4
+
+
 static func prep(s: FightState) -> void:
+	var rerolled := false
 	for guard in 12:
 		var bought := false
 		for i in s.hand.size():
-			if s.cfg.cost_of(s.hand[i]) <= s.mana and s.buy(i).ok:
+			if s.cfg.cost_of(s.hand[i]) <= s.gold and s.buy(i).ok:
 				bought = true
 				break
 		if not bought:
+			# Don't hoard: with spare gold, refresh the hand once and keep buying.
+			if not rerolled and s.gold >= REROLL_AT and s.reroll():
+				rerolled = true
+				continue
 			break
 	for i in FightState.BENCH_SIZE:
 		var u = s.bench[i]

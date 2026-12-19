@@ -60,6 +60,7 @@ var time := 0.0
 var finished := false
 var result: Dictionary = {}
 var _revived := false
+var _gold := [0, 0]
 var _sudden := false
 
 
@@ -260,6 +261,11 @@ func _die(t: Fighter) -> void:
 	t.hp = 0.0
 	t.dead_time = 0.0
 	events.append({"type": "die", "target": t})
+	# The other side earns gold for the kill, by the dead unit's star.
+	var g := cfg.kill_gold_for(t.star)
+	var side := 1 - t.side
+	_gold[side] += g
+	events.append({"type": "gold", "side": side, "amount": g, "target": t})
 
 
 func _cast(f: Fighter, sd: float) -> void:
@@ -324,4 +330,4 @@ func _finish(a: Array, b: Array) -> void:
 		dmg = cfg.base_round_damage
 		for f in (a if w == 0 else b):
 			dmg += f.data.cost * f.star
-	result = {"winner": w, "dmg": dmg, "timeout": time >= cfg.round_time}
+	result = {"winner": w, "dmg": dmg, "timeout": time >= cfg.round_time, "gold": _gold.duplicate()}

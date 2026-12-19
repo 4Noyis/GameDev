@@ -13,7 +13,12 @@ extends Resource
 @export var enemy_start_unit: String = "iskelet"
 @export var max_rounds: int = 5
 @export var start_hp: int = 20
-@export var start_mana: int = 3
+## Gold before round 1 income.
+@export var start_gold: int = 0
+## Gold added at each prep phase, indexed by round; the last value repeats.
+@export var round_income: PackedInt32Array = PackedInt32Array([3, 3, 4, 4, 5])
+## Gold the other side earns when a unit dies, indexed by the dead unit's star - 1.
+@export var kill_gold: PackedInt32Array = PackedInt32Array([1, 2, 4])
 @export var reroll_cost: int = 1
 @export var star_mult: PackedFloat32Array = PackedFloat32Array([1.0, 1.8, 3.2])
 @export var round_time: float = 30.0
@@ -46,6 +51,18 @@ func spell(id: String) -> SpellData:
 
 func is_spell(id: String) -> bool:
 	return spell(id) != null
+
+
+func income_for(round_no: int) -> int:
+	if round_income.is_empty():
+		return 0
+	return round_income[clampi(round_no - 1, 0, round_income.size() - 1)]
+
+
+func kill_gold_for(star: int) -> int:
+	if kill_gold.is_empty():
+		return 0
+	return kill_gold[clampi(star - 1, 0, kill_gold.size() - 1)]
 
 
 func cost_of(id: String) -> int:
