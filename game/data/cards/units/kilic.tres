@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "kilic"
+display_name = "Kılıç Ustası"
+race = "insan"
+unit_class = "sav"
+cost = 1
+hp = 480.0
+atk = 62.0
+attack_speed = 0.9
+attack_range = 1.0
+armor = 15.0
+projectile = ""
+big = false
+short = false
+palette = {
+"h": "#3a2a22",
+"s": "#d9a07a",
+"e": "#1b1420",
+"a": "#a33a32",
+"b": "#5a2a24",
+"c": "#e6c35c",
+"l": "#3a3446",
+"k": "#231c26",
+"w": "sword"
+}

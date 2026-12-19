@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "demir"
+display_name = "Demir Sakal"
+race = "cuce"
+unit_class = "tank"
+cost = 2
+hp = 780.0
+atk = 50.0
+attack_speed = 0.65
+attack_range = 1.0
+armor = 35.0
+projectile = ""
+big = false
+short = true
+palette = {
+"h": "#b5552c",
+"s": "#e0a47c",
+"e": "#1b1420",
+"a": "#6e6a63",
+"b": "#3f3a35",
+"c": "#d9a441",
+"l": "#4a3a30",
+"k": "#2a1f18",
+"w": "axe",
+"beard": true
+}

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spell_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "buz"
+display_name = "Buz Fırtınası"
+unit_class = "buyu"
+cost = 3
+description = "Tüm düşmanlara {v} hasar, 2 sn yavaşlatır."
+values = PackedFloat32Array(75.0, 125.0, 200.0)
+icon_kind = "ice"

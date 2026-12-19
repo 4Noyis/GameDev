@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "kalkan"
+display_name = "Kalkan Eri"
+race = "insan"
+unit_class = "tank"
+cost = 1
+hp = 620.0
+atk = 38.0
+attack_speed = 0.7
+attack_range = 1.0
+armor = 30.0
+projectile = ""
+big = false
+short = false
+palette = {
+"h": "#9aa7b8",
+"s": "#e3b48c",
+"e": "#1b1420",
+"a": "#7f8ea3",
+"b": "#4b5668",
+"c": "#c8463a",
+"l": "#4a3f45",
+"k": "#2b2228",
+"w": "shield",
+"sh": "#2f5fa8"
+}

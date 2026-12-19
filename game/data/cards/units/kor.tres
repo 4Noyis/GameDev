@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "kor"
+display_name = "Kor Büyücü"
+race = "insan"
+unit_class = "buyu"
+cost = 3
+hp = 380.0
+atk = 34.0
+attack_speed = 0.7
+attack_range = 3.6
+armor = 8.0
+projectile = "bolt"
+big = false
+short = false
+palette = {
+"h": "#6a2a1f",
+"s": "#e1b08c",
+"e": "#1b1420",
+"a": "#b2402c",
+"b": "#6d2219",
+"c": "#f2a33a",
+"l": "#4a3f45",
+"k": "#3a1a14",
+"o": "#ff8a3d",
+"w": "staff",
+"robe": true
+}

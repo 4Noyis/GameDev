@@ -1,0 +1,340 @@
+class_name Arena
+extends Node3D
+## Grimdark gothic dungeon seen through a pseudo-isometric orthographic camera:
+## low ambient, firelight, fog and contrast. Units are 2D sprites in this
+## 3D space (pre-rendered sprites later). Maps the sim's 2D field to 3D.
+
+const FIELD_CENTER := Vector2(480.0, 300.0)
+const FIELD_SCALE := Vector2(1.0 / 64.0, 1.0 / 48.0)
+
+var camera: Camera3D
+var slot_rings: Array = []   # [side][i] -> MeshInstance3D
+var _torches: Array = []
+var _time := 0.0
+
+
+func _ready() -> void:
+	_build_environment()
+	_build_room()
+	_build_slots()
+	_build_dust()
+
+
+static func to_world(p: Vector2) -> Vector3:
+	return Vector3((p.x - FIELD_CENTER.x) * FIELD_SCALE.x, 0.0, (p.y - FIELD_CENTER.y) * FIELD_SCALE.y)
+
+
+func _mat(tex: Texture2D, uv: Vector3, color := Color.WHITE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.albedo_color = color
+	m.uv1_scale = uv
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.roughness = 0.92
+	return m
+
+
+func _box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	add_child(mi)
+	return mi
+
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#0d0910")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# Grimdark: very low cold ambient, light comes from fire; high contrast.
+	env.ambient_light_color = Color("#2a2433")
+	env.ambient_light_energy = 0.22
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.0
+	env.fog_enabled = true
+	env.fog_light_color = Color("#0c0809")
+	env.fog_density = 0.03
+	env.ssao_enabled = true
+	env.ssao_intensity = 2.5
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.78
+	env.adjustment_contrast = 1.18
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	# Pseudo-isometric: orthographic camera, 45° yaw, 30° pitch (2:1 diamond floor).
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 10.5
+	camera.near = 0.1
+	camera.far = 100.0
+	add_child(camera)
+	var target := Vector3(0.3, 0.0, 2.3)
+	var dir := Vector3(sin(deg_to_rad(45.0)), 0.0, cos(deg_to_rad(45.0))) * cos(deg_to_rad(30.0)) + Vector3(0.0, sin(deg_to_rad(30.0)), 0.0)
+	camera.position = target + dir * 30.0
+	camera.look_at(target)
+
+	var moon := DirectionalLight3D.new()
+	moon.light_color = Color("#7f8fb8")
+	moon.light_energy = 0.12
+	moon.shadow_enabled = true
+	moon.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
+	add_child(moon)
+
+	# Pool of firelight over the battle line.
+	var pool := OmniLight3D.new()
+	pool.light_color = Color(1.0, 0.5, 0.28)
+	pool.light_energy = 3.2
+	pool.omni_range = 9.5
+	pool.omni_attenuation = 1.2
+	pool.shadow_enabled = true
+	pool.position = Vector3(0.6, 3.4, 1.6)
+	add_child(pool)
+
+
+func _build_room() -> void:
+	var floor_tex := ImageTexture.create_from_image(PixelArt.stone_tile(3))
+	var wall_tex := ImageTexture.create_from_image(PixelArt.brick_wall(7))
+	var floor := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(20.0, 12.0)
+	floor.mesh = pm
+	floor.material_override = _mat(floor_tex, Vector3(10.0, 6.0, 1.0))
+	floor.position = Vector3(0.0, 0.0, 1.0)
+	add_child(floor)
+
+	_box(Vector3(20.0, 6.0, 0.6), Vector3(0.0, 3.0, -3.6), _mat(wall_tex, Vector3(10.0, 3.0, 1.0)))
+	var pillar_mat := _mat(wall_tex, Vector3(1.0, 3.0, 1.0), Color("#c8b8d0"))
+	for x in [-7.2, 0.0, 7.2]:
+		_box(Vector3(0.9, 5.6, 0.9), Vector3(x, 2.8, -3.0), pillar_mat)
+		_box(Vector3(1.2, 0.35, 1.2), Vector3(x, 0.17, -3.0), pillar_mat)
+	# Only the far walls: the camera looks in from the open near corner.
+	_box(Vector3(0.6, 6.0, 12.0), Vector3(-10.0, 3.0, 2.0), _mat(wall_tex, Vector3(6.0, 3.0, 1.0)))
+
+	_banner(Vector3(-4.6, 3.3, -3.28), Color("#2f5fa8"), Color("#e6c35c"))
+	_banner(Vector3(4.6, 3.3, -3.28), Color("#4e6b2c"), Color("#d9d4c3"))
+	for x in [-2.6, 2.6]:
+		_torch(Vector3(x, 2.4, -3.2))
+	_torch(Vector3(-9.6, 2.4, 0.5))
+
+
+func _banner(pos: Vector3, col: Color, emblem: Color) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 1.0
+	_box(Vector3(1.1, 2.0, 0.05), pos, m)
+	var e := StandardMaterial3D.new()
+	e.albedo_color = emblem
+	e.emission_enabled = true
+	e.emission = emblem
+	e.emission_energy_multiplier = 0.3
+	_box(Vector3(0.36, 0.36, 0.06), pos + Vector3(0.0, 0.3, 0.02), e)
+	var rod := StandardMaterial3D.new()
+	rod.albedo_color = Color("#6b4a2a")
+	_box(Vector3(1.4, 0.08, 0.08), pos + Vector3(0.0, 1.04, 0.0), rod)
+
+
+func _torch(pos: Vector3) -> void:
+	var bracket := StandardMaterial3D.new()
+	bracket.albedo_color = Color("#4a3a2a")
+	_box(Vector3(0.12, 0.5, 0.12), pos + Vector3(0.0, -0.3, 0.0), bracket)
+	var flame := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.13
+	sm.height = 0.34
+	flame.mesh = sm
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(1.0, 0.6, 0.25)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.55, 0.2)
+	fm.emission_energy_multiplier = 6.0
+	flame.material_override = fm
+	flame.position = pos
+	add_child(flame)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.58, 0.3)
+	light.light_energy = 2.6
+	light.omni_range = 9.0
+	light.shadow_enabled = true
+	light.position = pos + Vector3(0.0, 0.1, 0.5)
+	add_child(light)
+	_torches.append([light, flame, randf() * 10.0])
+
+
+func _build_slots() -> void:
+	for side in 2:
+		var row: Array = []
+		for i in 6:
+			var mi := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.42
+			tm.outer_radius = 0.5
+			tm.rings = 24
+			mi.mesh = tm
+			mi.scale = Vector3(1.0, 0.05, 0.7)
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(1, 1, 1, 0.3)
+			mi.material_override = m
+			mi.position = to_world(BattleSim.slot_pos(side, i)) + Vector3(0.0, 0.02, 0.0)
+			add_child(mi)
+			row.append(mi)
+		slot_rings.append(row)
+	for side in 2:
+		for col in 2:
+			var l := Label3D.new()
+			l.text = "ön" if col == 0 else "arka"
+			l.font_size = 40
+			l.pixel_size = 0.006
+			l.modulate = Color(1, 1, 1, 0.55)
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.position = to_world(BattleSim.slot_pos(side, col * 3)) + Vector3(0.0, 0.05, -0.85)
+			add_child(l)
+
+
+func _build_dust() -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 60
+	p.lifetime = 8.0
+	p.preprocess = 8.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(9.0, 2.5, 4.0)
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 30.0
+	p.initial_velocity_min = 0.05
+	p.initial_velocity_max = 0.15
+	p.gravity = Vector3.ZERO
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.03, 0.03)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_color = Color(1.0, 0.85, 0.7, 0.5)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = m
+	p.mesh = qm
+	p.position = Vector3(0.0, 2.5, 1.0)
+	add_child(p)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for t in _torches:
+		var f: float = sin(_time * 11.0 + t[2]) * 0.5 + sin(_time * 17.3 + t[2] * 2.0) * 0.5
+		t[0].light_energy = 2.6 + f * 0.35
+		t[1].scale = Vector3(1.0, 1.0 + f * 0.12, 1.0)
+
+
+## Shows slot rings in prep; highlights where the selected unit can go.
+func update_slots(visible_rings: bool, highlight: bool) -> void:
+	for side in 2:
+		for i in 6:
+			var mi: MeshInstance3D = slot_rings[side][i]
+			mi.visible = visible_rings
+			var m: StandardMaterial3D = mi.material_override
+			if side == 1:
+				m.albedo_color = Color(0.6, 1.0, 0.4, 0.18)
+			else:
+				m.albedo_color = Color(1.0, 0.42, 0.24, 0.9) if highlight else Color(1, 0.93, 1, 0.35)
+
+
+## Player slot under the mouse, by screen distance to the slot or the unit body.
+func pick_slot(mouse: Vector2) -> int:
+	var best := -1
+	var best_d := 70.0
+	for i in 6:
+		var w := to_world(BattleSim.slot_pos(0, i))
+		for h in [0.0, 0.7]:
+			var sp := camera.unproject_position(w + Vector3(0.0, h, 0.0))
+			var d := sp.distance_to(mouse)
+			if d < best_d:
+				best_d = d
+				best = i
+	return best
+
+
+# ---------- effects ----------
+
+func float_text(pos: Vector3, text: String, color: Color, size := 56) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.outline_size = 14
+	l.outline_modulate = Color(0.05, 0.03, 0.06, 0.9)
+	l.modulate = color
+	l.pixel_size = 0.006
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.render_priority = 10
+	l.position = pos + Vector3(randf_range(-0.15, 0.15), 0.0, 0.0)
+	add_child(l)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y + 0.7, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func ring(pos: Vector3, color: Color, radius := 1.0) -> void:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.85
+	tm.outer_radius = 1.0
+	mi.mesh = tm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 2.0
+	mi.material_override = m
+	mi.position = pos + Vector3(0.0, 0.05, 0.0)
+	mi.scale = Vector3(0.2, 0.05, 0.14) * radius
+	add_child(mi)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(1.0, 0.05, 0.7) * radius, 0.45)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+func burst(pos: Vector3, color: Color) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.emitting = true
+	p.amount = 18
+	p.lifetime = 0.7
+	p.explosiveness = 1.0
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 70.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 3.0
+	p.gravity = Vector3(0.0, -6.0, 0.0)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.06, 0.06, 0.06)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 1.5
+	bm.material = m
+	p.mesh = bm
+	p.position = pos + Vector3(0.0, 0.6, 0.0)
+	add_child(p)
+	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
+
+
+func puff(pos: Vector3, color: Color) -> void:
+	ring(pos, color, 0.9)
+	burst(pos, color)

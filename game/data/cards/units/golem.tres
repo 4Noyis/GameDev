@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/unit_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "golem"
+display_name = "Kemik Golem"
+race = "olu"
+unit_class = "tank"
+cost = 3
+hp = 1100.0
+atk = 62.0
+attack_speed = 0.55
+attack_range = 1.0
+armor = 45.0
+projectile = ""
+big = true
+short = false
+palette = {
+"h": "#cfc8b2",
+"s": "#bfb7a0",
+"e": "#9cff6a",
+"a": "#a59d86",
+"b": "#6f6956",
+"c": "#9cff6a",
+"l": "#a59d86",
+"k": "#7d7663",
+"w": "none"
+}

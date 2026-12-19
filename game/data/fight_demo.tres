@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="FightConfig" load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fight_config.gd" id="1_s"]
+[ext_resource type="Resource" path="res://data/cards/units/kalkan.tres" id="u_kalkan"]
+[ext_resource type="Resource" path="res://data/cards/units/demir.tres" id="u_demir"]
+[ext_resource type="Resource" path="res://data/cards/units/kilic.tres" id="u_kilic"]
+[ext_resource type="Resource" path="res://data/cards/units/okcu.tres" id="u_okcu"]
+[ext_resource type="Resource" path="res://data/cards/units/kor.tres" id="u_kor"]
+[ext_resource type="Resource" path="res://data/cards/units/ay.tres" id="u_ay"]
+[ext_resource type="Resource" path="res://data/cards/units/iskelet.tres" id="u_iskelet"]
+[ext_resource type="Resource" path="res://data/cards/units/gul.tres" id="u_gul"]
+[ext_resource type="Resource" path="res://data/cards/units/kemikok.tres" id="u_kemikok"]
+[ext_resource type="Resource" path="res://data/cards/units/golem.tres" id="u_golem"]
+[ext_resource type="Resource" path="res://data/cards/units/nekro.tres" id="u_nekro"]
+[ext_resource type="Resource" path="res://data/cards/spells/atesTopu.tres" id="s_atesTopu"]
+[ext_resource type="Resource" path="res://data/cards/spells/buz.tres" id="s_buz"]
+[ext_resource type="Resource" path="res://data/cards/spells/ayIsigi.tres" id="s_ayIsigi"]
+[ext_resource type="Resource" path="res://data/cards/spells/ruh.tres" id="s_ruh"]
+[ext_resource type="Resource" path="res://data/commanders/varyn.tres" id="c_varyn"]
+[ext_resource type="Resource" path="res://data/commanders/morth.tres" id="c_morth"]
+
+[resource]
+script = ExtResource("1_s")
+units = [ExtResource("u_kalkan"), ExtResource("u_demir"), ExtResource("u_kilic"), ExtResource("u_okcu"), ExtResource("u_kor"), ExtResource("u_ay"), ExtResource("u_iskelet"), ExtResource("u_gul"), ExtResource("u_kemikok"), ExtResource("u_golem"), ExtResource("u_nekro")]
+spells = [ExtResource("s_atesTopu"), ExtResource("s_buz"), ExtResource("s_ayIsigi"), ExtResource("s_ruh")]
+player_commander = ExtResource("c_varyn")
+enemy_commander = ExtResource("c_morth")
+player_deck = {
+"kalkan": 6,
+"demir": 5,
+"kilic": 6,
+"okcu": 5,
+"kor": 4,
+"ay": 4,
+"atesTopu": 4,
+"buz": 3,
+"ayIsigi": 3
+}
+enemy_deck = {
+"iskelet": 6,
+"gul": 6,
+"kemikok": 5,
+"golem": 3,
+"nekro": 4,
+"ruh": 4
+}

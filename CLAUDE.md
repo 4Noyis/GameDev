@@ -9,11 +9,18 @@ Kart tabanlı auto battler, deck builder, light roguelike. Tek oyunculu. Oyuncu 
 
 - `game/`: Godot 4 projesi (GDScript, Forward+ renderer).
   - `scenes/`, `scripts/core|battle|ui/`, `data/cards|commanders/` (kart ve komutan verisi `.tres` Resource olarak), `art/` (sprite, Aseprite kaynakları, ortamlar), `audio/`, `addons/`.
+  - Kod: `scripts/core/` saf kurallar (`FightState`, `BattleSim`, `AutoPlayer`, veri sınıfları), `scripts/battle/` 3D sahne (`Arena`, `UnitView`, `fight_main.gd`), `scripts/ui/` arayüz (`FightUI`). Giriş sahnesi `scenes/main.tscn`.
 - `prototype/index.html`: tarayıcıdaki tek fight prototipi (HTML/JS). Kural ve denge referansı olarak kullanılır, oyun kodu değildir.
 
 ## Görsel stil
 
-HD-2D: 3D ortamda pixel art karakterler (Octopath Traveler benzeri). Karakterler `Sprite3D` / `AnimatedSprite3D` ile billboard, ortam 3D mesh. Pixel art için texture filtresi nearest (proje varsayılanı). Kaynak sprite'lar Aseprite'ta (`art/aseprite/`), dışa aktarılan PNG'ler `art/sprites/`.
+Grimdark gotik fantezi, Diablo 2 (2000) tarzı bir his: yalancı-izometrik ortografik kamera (45° yaw, 30° pitch), düşük ambient, ateş kaynaklı yüksek kontrastlı karamsar ışık, sis ve vinyet. Karakterler önceden render edilmiş 2D sprite'lar olacak (3D modelden 8 yönlü render, `AnimatedSprite3D` ile 3D sahnede); pixel art değil. Şu anki 18 px palet sprite'ları (`PixelArt`) sadece yer tutucu. Kendi oyunumuzun karakter ve varlıklarını kullanırız, Diablo 2'nin varlıkları/karakterleri kopyalanmaz.
+
+## Çalıştırma
+
+- Oyun: `/Applications/Godot.app/Contents/MacOS/Godot --path game` (bot oynasın: `-- --autoplay`).
+- Testler: `Godot --headless --path game -s res://tests/test_core.gd` (önce bir kez `--headless --path game --import`). Her zaman `timeout` ile çalıştır: script hatasında Godot kapanmaz.
+- Ekran görüntüsü: `Godot --path game --write-movie /tmp/x/f.png --fixed-fps 10 --quit-after 200 -- --autoplay` (pencere arka plandayken normal çalıştırmada macOS render'ı durdurur).
 
 ## Git akışı
 
