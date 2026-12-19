@@ -21,6 +21,7 @@ var proj_views: Dictionary = {}
 var autoplay := false
 var _tex: Dictionary = {}
 var _icons: Dictionary = {}
+var quality := GraphicsQuality.DEFAULT
 
 
 func _ready() -> void:
@@ -40,6 +41,10 @@ func _ready() -> void:
 	ui.cancel_pressed.connect(_on_cancel)
 	ui.speed_changed.connect(_on_speed)
 	ui.next_pressed.connect(_on_next)
+	ui.quality_pressed.connect(_on_quality)
+	quality = GraphicsQuality.load_level()
+	_apply_quality()
+	get_viewport().size_changed.connect(_apply_quality)
 	ui.bench_pressed.connect(_on_bench_pressed)
 	ui.roster_dropped.connect(_on_roster_drop)
 	ui.field.accepts = _field_accepts
@@ -281,6 +286,20 @@ func _on_reroll() -> void:
 func _on_cancel() -> void:
 	selection = {}
 	_refresh()
+
+
+func _apply_quality() -> void:
+	var s := GraphicsQuality.settings_for(quality)
+	arena.apply_quality(s)
+	GraphicsQuality.apply_viewport(get_viewport(), s)
+	ui.set_quality(GraphicsQuality.NAMES[quality])
+
+
+func _on_quality() -> void:
+	quality = GraphicsQuality.next_level(quality)
+	GraphicsQuality.save_level(quality)
+	_apply_quality()
+	audio.play("click")
 
 
 func _on_speed(s: int) -> void:

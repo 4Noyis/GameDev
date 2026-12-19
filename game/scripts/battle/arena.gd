@@ -11,6 +11,10 @@ var camera: Camera3D
 var slot_rings: Array = []   # [side][i] -> MeshInstance3D
 var _hover := -1
 var _torches: Array = []
+var _env: Environment
+var _sun: DirectionalLight3D
+var _army_lights: Array[OmniLight3D] = []
+var _lamp_lights: Array[OmniLight3D] = []
 var _time := 0.0
 
 
@@ -68,6 +72,7 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 0.78
 	env.adjustment_contrast = 1.18
+	_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -90,6 +95,7 @@ func _build_environment() -> void:
 	moon.shadow_enabled = true
 	moon.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
 	add_child(moon)
+	_sun = moon
 
 	# Pools of firelight over each army.
 	for x in [-3.0, 3.0]:
@@ -101,6 +107,7 @@ func _build_environment() -> void:
 		pool.shadow_enabled = true
 		pool.position = Vector3(x, 3.2, 1.4)
 		add_child(pool)
+		_army_lights.append(pool)
 
 
 func _build_room() -> void:
@@ -217,6 +224,7 @@ func _flame(pos: Vector3, energy: float, rng: float) -> void:
 	light.shadow_enabled = true
 	light.position = pos + Vector3(0.0, 0.1, 0.4)
 	add_child(light)
+	_lamp_lights.append(light)
 	_torches.append([light, flame, randf() * 10.0, energy])
 
 
@@ -362,6 +370,16 @@ func _process(delta: float) -> void:
 		var f: float = sin(_time * 11.0 + t[2]) * 0.5 + sin(_time * 17.3 + t[2] * 2.0) * 0.5
 		t[0].light_energy = t[3] * (1.0 + f * 0.13)
 		t[1].scale = Vector3(1.0, 1.0 + f * 0.12, 1.0)
+
+
+## Applies a GraphicsQuality settings dictionary to the scene's lights and effects.
+func apply_quality(s: Dictionary) -> void:
+	_env.ssao_enabled = s.ssao
+	_sun.shadow_enabled = s.sun_shadow
+	for l in _army_lights:
+		l.shadow_enabled = s.army_shadows
+	for l in _lamp_lights:
+		l.shadow_enabled = s.lamp_shadows
 
 
 ## Shows slot rings in prep; highlights where the selected unit can go.
