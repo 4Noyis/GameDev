@@ -2,3 +2,4 @@
 *.tmp
 /game/.godot/
 /game/build/
+/game/art/_incoming/

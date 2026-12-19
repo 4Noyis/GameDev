@@ -1,0 +1,40 @@
+{
+ "cell": [
+  356,
+  232
+ ],
+ "anims": {
+  "walk": {
+   "frames": 10,
+   "fps": 12
+  },
+  "attack": {
+   "frames": 10,
+   "fps": 14
+  },
+  "die": {
+   "frames": 8,
+   "fps": 10
+  },
+  "idle": {
+   "frames": 1,
+   "fps": 1
+  }
+ },
+ "directions": 8,
+ "direction_order": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "source": "https://opengameart.org/content/hero-bleeds-game-art",
+ "license": "CC-BY 3.0",
+ "author": "Bleed (Bleed's Game Art)",
+ "foot_x": 244,
+ "foot_y": 174
+}
