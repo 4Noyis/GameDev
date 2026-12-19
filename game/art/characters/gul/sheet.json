@@ -1,0 +1,40 @@
+{
+ "cell": [
+  128,
+  128
+ ],
+ "anims": {
+  "idle": {
+   "frames": 4,
+   "fps": 7.5
+  },
+  "walk": {
+   "frames": 8,
+   "fps": 10
+  },
+  "attack": {
+   "frames": 4,
+   "fps": 10
+  },
+  "die": {
+   "frames": 6,
+   "fps": 8
+  }
+ },
+ "directions": 8,
+ "direction_order": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "source": "https://opengameart.org/content/zombie-sprites",
+ "license": "CC-BY 3.0",
+ "author": "Clint Bellanger",
+ "foot_x": 64,
+ "foot_y": 96
+}
