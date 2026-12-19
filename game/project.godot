@@ -1,0 +1,18 @@
+; Godot 4 proje dosyası. Editör ilk açılışta kendi sürümüne göre günceller.
+config_version=5
+
+[application]
+config/name="Commander Auto Battler"
+config/description="Kart tabanlı auto battler, deck builder, light roguelike"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+textures/canvas_textures/default_texture_filter=0
+textures/default_filters/use_nearest_mipmap_filter=true
+anti_aliasing/quality/msaa_3d=0
