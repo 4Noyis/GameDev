@@ -2,3 +2,6 @@
 *.tmp
 /game/.godot/
 /game/build/
+
+# raw downloads awaiting processing
+/game/art/_incoming/
